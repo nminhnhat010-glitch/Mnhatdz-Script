@@ -1,6 +1,7 @@
 -- ══════════════════════════════════════════════════════════════
---  Mnhat Hub v3.6  ·  universal roblox cheat suite
+--  Mnhat Hub v3.8  ·  universal roblox cheat suite
 --  author: Mnhatdz_  ·  discord: mnhatdz_
+--  github: github.com/nminhnhat010-glitch
 -- ══════════════════════════════════════════════════════════════
 
 if not task then task = { wait=wait, spawn=spawn, delay=delay } end
@@ -23,15 +24,15 @@ local Cam   = Workspace.CurrentCamera
 local Mouse = LP:GetMouse()
 
 -- ══════════════════════════════════════════════════════════════
---  BRANDING
+--  BRAND
 -- ══════════════════════════════════════════════════════════════
 
 local BRAND = {
-    name    = "Mnhat Hub",
-    version = "v3.6",
-    author  = "Mnhatdz_",
-    discord = "mnhatdz_",
-    github  = "github.com/nminhnhat010-glitch",
+    name       = "Mnhat Hub",
+    version    = "v3.8",
+    author     = "Mnhatdz_",
+    discord    = "mnhatdz_",
+    github     = "github.com/nminhnhat010-glitch",
     github_url = "https://github.com/nminhnhat010-glitch",
 }
 
@@ -111,6 +112,132 @@ end
 local DEFAULT_CFG = deepCopy(CFG)
 
 -- ══════════════════════════════════════════════════════════════
+--  CONFIG PERSISTENCE — named configs + manual save + autoload
+-- ══════════════════════════════════════════════════════════════
+
+local META_PATH  = "mnhat_meta.json"
+local CFG_PREFIX = "mnhat_cfg_"
+
+local Meta = {
+    autoload = false,
+    last = "",
+    names = {},
+}
+
+local __lastTab = "main"
+
+local function saveMeta()
+    if not writefile then return end
+    pcall(function()
+        writefile(META_PATH, HttpService:JSONEncode(Meta))
+    end)
+end
+
+local function loadMeta()
+    if not readfile then return end
+    pcall(function()
+        if isfile and not isfile(META_PATH) then return end
+        local raw = readfile(META_PATH)
+        if raw and raw ~= "" then
+            local d = HttpService:JSONDecode(raw)
+            if type(d) == "table" then
+                Meta.autoload = d.autoload == true
+                Meta.last = d.last or ""
+                Meta.names = type(d.names) == "table" and d.names or {}
+            end
+        end
+    end)
+end
+
+local function serializeCFG(t)
+    local out = {}
+    for k, v in pairs(t) do
+        if type(v) == "table" then out[k] = serializeCFG(v)
+        elseif typeof(v) == "EnumItem" then out[k] = {__enum = v.EnumType.Name, name = v.Name}
+        elseif typeof(v) == "Color3" then out[k] = {__color = true, r = v.R, g = v.G, b = v.B}
+        elseif type(v) == "number" or type(v) == "string" or type(v) == "boolean" then out[k] = v
+        end
+    end
+    return out
+end
+
+local function applyLoadedCFG(data)
+    local function apply(t, s)
+        for k, v in pairs(s) do
+            if type(v) == "table" then
+                if v.__enum then
+                    local et = Enum[v.__enum]
+                    if et then t[k] = et[v.name] end
+                elseif v.__color then
+                    t[k] = Color3.new(v.r, v.g, v.b)
+                elseif type(t[k]) == "table" then
+                    apply(t[k], v)
+                end
+            else
+                if t[k] ~= nil then t[k] = v end
+            end
+        end
+    end
+    apply(CFG, data)
+end
+
+local function saveConfigNamed(name)
+    if not writefile then return false end
+    if not name or name == "" then return false end
+    name = name:gsub("[^%w_%-]", "")
+    if name == "" then return false end
+    local ok = pcall(function()
+        writefile(CFG_PREFIX..name..".json", HttpService:JSONEncode(serializeCFG(CFG)))
+    end)
+    if ok then
+        local exists = false
+        for _, n in ipairs(Meta.names) do
+            if n == name then exists = true; break end
+        end
+        if not exists then table.insert(Meta.names, name) end
+        Meta.last = name
+        saveMeta()
+        return true
+    end
+    return false
+end
+
+local function loadConfigNamed(name)
+    if not readfile then return false end
+    if not name or name == "" then return false end
+    local ok, result = pcall(function()
+        local raw = readfile(CFG_PREFIX..name..".json")
+        if not raw or raw == "" then return false end
+        applyLoadedCFG(HttpService:JSONDecode(raw))
+        return true
+    end)
+    if ok and result then
+        Meta.last = name
+        saveMeta()
+        return true
+    end
+    return false
+end
+
+local function deleteConfigNamed(name)
+    pcall(function()
+        if delfile then delfile(CFG_PREFIX..name..".json") end
+    end)
+    for i, n in ipairs(Meta.names) do
+        if n == name then table.remove(Meta.names, i); break end
+    end
+    if Meta.last == name then Meta.last = "" end
+    saveMeta()
+end
+
+loadMeta()
+
+local configLoaded = false
+if Meta.autoload and Meta.last ~= "" then
+    configLoaded = loadConfigNamed(Meta.last)
+end
+
+-- ══════════════════════════════════════════════════════════════
 --  UTIL
 -- ══════════════════════════════════════════════════════════════
 
@@ -160,8 +287,8 @@ end
 
 local function getVel(part)
     local ok, v = pcall(function() return part.AssemblyLinearVelocity end)
-    if ok and v then return v end
-    return part.Velocity
+    if ok and v and v.Magnitude > 0.01 then return v end
+    return part.Velocity or Vector3.zero
 end
 
 -- ══════════════════════════════════════════════════════════════
@@ -685,14 +812,14 @@ RunService.RenderStepped:Connect(function(dt)
     if not CFG.aimbot.enabled or not CFG.aimbot.fov_circle then fovC.Visible = false; return end
     fovPhase = fovPhase + dt * 3
     fovC.Position = center()
-    fovC.Radius = CFG.aimbot.fov / 2 + math.sin(fovPhase) * 2
+    fovC.Radius = CFG.aimbot.fov + math.sin(fovPhase) * 2
     fovC.Color = CFG.ui.accent
     fovC.Transparency = 0.6 + math.sin(fovPhase * 1.5) * 0.2
     fovC.Visible = true
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  MOVEMENT (base)
+--  MOVEMENT
 -- ══════════════════════════════════════════════════════════════
 
 RunService.Heartbeat:Connect(function()
@@ -780,12 +907,17 @@ RunService.Heartbeat:Connect(function()
         if d < bestDist then bestDist = d; target = plr end
     end
     if target then
-        pcall(function()
-            local c = center()
-            VIM:SendMouseButtonEvent(c.X, c.Y, 0, true, game, 1)
-            task.wait(0.02)
-            VIM:SendMouseButtonEvent(c.X, c.Y, 0, false, game, 1)
-        end)
+        local tool = myChar:FindFirstChildOfClass("Tool")
+        if tool then
+            pcall(function() tool:Activate() end)
+        else
+            pcall(function()
+                local c = center()
+                VIM:SendMouseButtonEvent(c.X, c.Y, 0, true, game, 1)
+                task.wait(0.02)
+                VIM:SendMouseButtonEvent(c.X, c.Y, 0, false, game, 1)
+            end)
+        end
         lastKillAura = tick()
     end
 end)
@@ -889,9 +1021,14 @@ RunService.Heartbeat:Connect(function()
     local rp = RaycastParams.new()
     rp.FilterDescendantsInstances = {char}
     local hit = Workspace:Raycast(root.Position, Vector3.new(0, -6, 0), rp)
-    if hit and hit.Material == Enum.Material.Water then
-        local v = getVel(root)
-        setVel(root, Vector3.new(v.X, 0, v.Z))
+    if hit then
+        local n = hit.Instance.Name:lower()
+        local isWater = hit.Material == Enum.Material.Water
+            or n:find("water") or n:find("ocean") or n:find("sea") or n:find("river")
+        if isWater then
+            local v = getVel(root)
+            setVel(root, Vector3.new(v.X, 0, v.Z))
+        end
     end
 end)
 
@@ -962,25 +1099,26 @@ end)
 
 local freecamCF, freecamActive
 RunService.RenderStepped:Connect(function(dt)
-    if CFG.vis_extra.freecam then
-        if not freecamActive then
-            freecamActive = true
-            freecamCF = Cam.CFrame
-        end
-        if freecamCF then
-            local m = Vector3.zero
-            if UIS:IsKeyDown(Enum.KeyCode.W) then m = m + freecamCF.LookVector end
-            if UIS:IsKeyDown(Enum.KeyCode.S) then m = m - freecamCF.LookVector end
-            if UIS:IsKeyDown(Enum.KeyCode.A) then m = m - freecamCF.RightVector end
-            if UIS:IsKeyDown(Enum.KeyCode.D) then m = m + freecamCF.RightVector end
-            if UIS:IsKeyDown(Enum.KeyCode.Space) then m = m + Vector3.new(0,1,0) end
-            if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then m = m - Vector3.new(0,1,0) end
-            freecamCF = freecamCF + m * CFG.vis_extra.freecam_speed * dt
-            Cam.CFrame = freecamCF
-        end
-    else
+    if not CFG.vis_extra.freecam then
         freecamActive = false
         freecamCF = nil
+        return
+    end
+    if CFG.aimbot.enabled and aimHold then return end
+    if not freecamActive then
+        freecamActive = true
+        freecamCF = Cam.CFrame
+    end
+    if freecamCF then
+        local m = Vector3.zero
+        if UIS:IsKeyDown(Enum.KeyCode.W) then m = m + freecamCF.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.S) then m = m - freecamCF.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.A) then m = m - freecamCF.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.D) then m = m + freecamCF.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.Space) then m = m + Vector3.new(0,1,0) end
+        if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then m = m - Vector3.new(0,1,0) end
+        freecamCF = freecamCF + m * CFG.vis_extra.freecam_speed * dt
+        Cam.CFrame = freecamCF
     end
 end)
 
@@ -1044,8 +1182,12 @@ RunService.Heartbeat:Connect(function()
     local char = LP.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     if not root then return end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum and hum.SeatPart then return end
+    if flying then return end
+    if CFG.movement.speed.enabled and CFG.movement.speed.value > 100 then return end
     local v = getVel(root)
-    if v.Magnitude > 200 then
+    if v.Magnitude > 500 then
         setVel(root, Vector3.zero)
         pcall(function() root.AssemblyAngularVelocity = Vector3.zero end)
         pcall(function() root.RotVelocity = Vector3.zero end)
@@ -1053,25 +1195,29 @@ RunService.Heartbeat:Connect(function()
 end)
 
 pcall(function()
-    local mt = getmetatable(LP)
-    if not mt then return end
-    local idx = mt.__index
-    if type(idx) == "function" then
-        mt.__index = function(self, key)
-            if self == LP and key == "Kick" and CFG.utility.anti_kick then
-                return function() end
+    if hookmetamethod and getnamecallmethod then
+        local old
+        old = hookmetamethod(game, "__namecall", function(self, ...)
+            if self == LP and getnamecallmethod() == "Kick" and CFG.utility.anti_kick then
+                return
             end
-            return idx(self, key)
-        end
-    elseif type(idx) == "table" then
-        mt.__index = function(self, key)
-            if self == LP and key == "Kick" and CFG.utility.anti_kick then
-                return function() end
+            return old(self, ...)
+        end)
+    elseif getmetatable and setreadonly then
+        local mt = getmetatable(LP)
+        if mt then
+            local idx = mt.__index
+            mt.__index = function(self, key)
+                if self == LP and key == "Kick" and CFG.utility.anti_kick then
+                    return function() end
+                end
+                if type(idx) == "function" then return idx(self, key)
+                elseif type(idx) == "table" then return idx[key] end
+                return nil
             end
-            return idx[key]
+            pcall(setreadonly, mt, false)
         end
     end
-    if setreadonly then pcall(setreadonly, mt, false) end
 end)
 
 RunService.Heartbeat:Connect(function()
@@ -1210,7 +1356,56 @@ UIS.InputBegan:Connect(function(i, gp)
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  UI  v3.6  —  Mnhat Hub branded
+--  PANIC KEY F9
+-- ══════════════════════════════════════════════════════════════
+
+UIS.InputBegan:Connect(function(i, gp)
+    if gp then return end
+    if i.KeyCode == Enum.KeyCode.F9 then
+        local function killAll(t)
+            for k, v in pairs(t) do
+                if type(v) == "table" then killAll(v)
+                elseif k == "enabled" and type(v) == "boolean" then t[k] = false end
+            end
+        end
+        killAll(CFG)
+        pcall(function() if flying and stopFly then stopFly() end end)
+        pcall(function() noclipOn = false end)
+        pcall(function() trigOn = false end)
+        pcall(function() aimHold = false end)
+        pcall(function() silentHold = false end)
+        pcall(function()
+            Lighting.Ambient = Color3.new(0,0,0)
+            Lighting.Brightness = 2
+            Lighting.OutdoorAmbient = Color3.new(0.5,0.5,0.5)
+            Lighting.FogEnd = 100000
+            Lighting.FogStart = 0
+        end)
+        notif("panic", "all cheats disabled", Color3.fromRGB(255, 180, 80))
+    end
+end)
+
+-- ══════════════════════════════════════════════════════════════
+--  CLEANUP STALE STATE
+-- ══════════════════════════════════════════════════════════════
+
+pcall(function()
+    local char = LP.Character
+    if char then
+        for _, n in ipairs({"BodyVelocity","BodyGyro","mnhatWallVel","nyxWallVel"}) do
+            local obj = char:FindFirstChild(n, true)
+            if obj then obj:Destroy() end
+        end
+        for _, p in ipairs(char:GetDescendants()) do
+            if p:IsA("BasePart") and not p.CanCollide then
+                p.CanCollide = true
+            end
+        end
+    end
+end)
+
+-- ══════════════════════════════════════════════════════════════
+--  UI  v3.8
 -- ══════════════════════════════════════════════════════════════
 
 local function buildUI()
@@ -1233,7 +1428,6 @@ local function buildUI()
     local BG2   = Color3.fromRGB(16, 16, 20)
     local BG3   = Color3.fromRGB(22, 22, 28)
     local BG4   = Color3.fromRGB(30, 30, 38)
-    local BG5   = Color3.fromRGB(38, 38, 48)
     local TXT   = Color3.fromRGB(238, 238, 245)
     local MUT   = Color3.fromRGB(130, 130, 145)
     local DIM   = Color3.fromRGB(80, 80, 95)
@@ -1384,7 +1578,7 @@ local function buildUI()
         end)
     end)
 
-    -- ═══ HEADER ═══
+    -- HEADER
     header = Instance.new("Frame")
     header.Name = "header"
     header.Size = UDim2.new(1,0,0,HEADER_H); header.BackgroundColor3 = BG2
@@ -1393,7 +1587,6 @@ local function buildUI()
     local hc = Instance.new("UICorner"); hc.CornerRadius = UDim.new(0,14); hc.Parent = header
     makeDrag(header)
 
-    -- subtle header gradient
     pcall(function()
         local hg = Instance.new("UIGradient")
         hg.Color = ColorSequence.new{
@@ -1418,19 +1611,15 @@ local function buildUI()
         lg.Parent = line
     end)
 
-    -- avatar with pulsing glow ring
     pcall(function()
         local url = ""
         pcall(function()
             url = Players:GetUserThumbnailAsync(LP.UserId,
                 Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
         end)
-
-        -- glow ring behind avatar
         local ring = Instance.new("Frame")
         ring.Size = UDim2.new(0,40,0,40); ring.Position = UDim2.new(0,11,0.5,-20)
-        ring.BackgroundTransparency = 1
-        ring.ZIndex = 11; ring.Parent = header
+        ring.BackgroundTransparency = 1; ring.ZIndex = 11; ring.Parent = header
         local rc = Instance.new("UICorner"); rc.CornerRadius = UDim.new(1,0); rc.Parent = ring
         pcall(function()
             local rs = Instance.new("UIStroke")
@@ -1456,7 +1645,6 @@ local function buildUI()
         end)
     end)
 
-    -- brand name + subtitle + discord badge
     pcall(function()
         local n = Instance.new("TextLabel")
         n.Size = UDim2.new(0,140,0,18); n.Position = UDim2.new(0,62,0,10)
@@ -1465,7 +1653,6 @@ local function buildUI()
         n.TextXAlignment = Enum.TextXAlignment.Left
         n.ZIndex = 12; n.Parent = header
 
-        -- version pill
         local pill = Instance.new("Frame")
         pill.Size = UDim2.new(0, 46, 0, 16); pill.Position = UDim2.new(0, 62 + 110, 0, 12)
         pill.BackgroundColor3 = ACC; pill.BackgroundTransparency = 0.15
@@ -1477,7 +1664,6 @@ local function buildUI()
         pillT.Font = FONT; pillT.TextSize = 10
         pillT.ZIndex = 13; pillT.Parent = pill
 
-        -- subtitle with author discord
         local v = Instance.new("TextLabel")
         v.Size = UDim2.new(0,240,0,14); v.Position = UDim2.new(0,62,0,30)
         v.BackgroundTransparency = 1
@@ -1577,7 +1763,7 @@ local function buildUI()
             twE(main, 0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {
                 Size = MIN_SIZE, Position = UDim2.new(0.5,-300,0.5,-31),
             })
-            minBtn.Text = "O"
+            minBtn.Text = "+"   -- FIX
         else
             twE(main, 0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {
                 Size = FULL_SIZE, Position = FULL_POS,
@@ -1592,7 +1778,7 @@ local function buildUI()
         end
     end)
 
-    -- ═══ FOOTER ═══
+    -- FOOTER
     footer = Instance.new("Frame")
     footer.Name = "footer"
     footer.Size = UDim2.new(1, 0, 0, FOOTER_H)
@@ -1639,7 +1825,7 @@ local function buildUI()
         end)
     end)
 
-    -- ═══ SIDEBAR ═══
+    -- SIDEBAR
     side = Instance.new("Frame")
     side.Name = "sidebar"
     side.Size = UDim2.new(0, SIDE_W, 0, BODY_H)
@@ -1653,7 +1839,7 @@ local function buildUI()
     sideDiv.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
     sideDiv.BorderSizePixel = 0; sideDiv.ZIndex = 10; sideDiv.Parent = side
 
-    -- ═══ CONTENT ═══
+    -- CONTENT
     content = Instance.new("Frame")
     content.Name = "content"
     content.Size = UDim2.new(1, -SIDE_W, 0, BODY_H)
@@ -1696,6 +1882,7 @@ local function buildUI()
     local pages, currentPage, tabBtns, allWidgets = {}, nil, {}, {}
 
     local function switchPage(name)
+        __lastTab = name
         local pg = pages[name]
         if not pg then return end
         if currentPage and currentPage ~= pg then
@@ -1714,7 +1901,7 @@ local function buildUI()
             {Position = UDim2.new(0,0,0,0)})
     end
 
-    -- ═══ TABS — 6 tab có Info ═══
+    -- TABS
     local tabs = {
         { name="main",     icon=">", label="Main" },
         { name="esp",      icon="o", label="ESP" },
@@ -2352,12 +2539,10 @@ local function buildUI()
         end)
     end
 
-    -- ═══ TAB 5: INFO — thông tin tác giả ═══
+    -- ═══ TAB 5: INFO ═══
     if pages.info then
         pcall(function()
             local p = pages.info
-
-            -- hero card
             local hero = Instance.new("Frame")
             hero.Size = UDim2.new(1, 0, 0, 110)
             hero.BackgroundColor3 = BG3
@@ -2368,24 +2553,20 @@ local function buildUI()
             hero.Parent = p
             local hc = Instance.new("UICorner"); hc.CornerRadius = UDim.new(0, 10); hc.Parent = hero
 
-            -- gradient bg
             local hg = Instance.new("UIGradient")
             hg.Color = ColorSequence.new{
                 ColorSequenceKeypoint.new(0, Color3.fromRGB(35, 20, 30)),
                 ColorSequenceKeypoint.new(0.5, Color3.fromRGB(30, 18, 40)),
                 ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 20, 35)),
             }
-            hg.Rotation = 45
-            hg.Parent = hero
+            hg.Rotation = 45; hg.Parent = hero
 
-            -- glow orb inside hero
             local orb = Instance.new("Frame")
             orb.Size = UDim2.new(0, 100, 0, 100)
             orb.Position = UDim2.new(1, -80, 0, -20)
             orb.BackgroundColor3 = ACC
             orb.BackgroundTransparency = 0.85
-            orb.BorderSizePixel = 0
-            orb.Parent = hero
+            orb.BorderSizePixel = 0; orb.Parent = hero
             local oc = Instance.new("UICorner"); oc.CornerRadius = UDim.new(1,0); oc.Parent = orb
 
             task.spawn(function()
@@ -2404,9 +2585,7 @@ local function buildUI()
             brandName.Position = UDim2.new(0, 16, 0, 12)
             brandName.BackgroundTransparency = 1
             brandName.Text = BRAND.name
-            brandName.TextColor3 = TXT
-            brandName.Font = FONTB
-            brandName.TextSize = 24
+            brandName.TextColor3 = TXT; brandName.Font = FONTB; brandName.TextSize = 24
             brandName.TextXAlignment = Enum.TextXAlignment.Left
             brandName.Parent = hero
 
@@ -2415,9 +2594,7 @@ local function buildUI()
             verLbl.Position = UDim2.new(0, 16, 0, 44)
             verLbl.BackgroundTransparency = 1
             verLbl.Text = BRAND.version.."  ·  universal roblox cheat suite"
-            verLbl.TextColor3 = ACC
-            verLbl.Font = FONT
-            verLbl.TextSize = 12
+            verLbl.TextColor3 = ACC; verLbl.Font = FONT; verLbl.TextSize = 12
             verLbl.TextXAlignment = Enum.TextXAlignment.Left
             verLbl.Parent = hero
 
@@ -2426,9 +2603,7 @@ local function buildUI()
             tagline.Position = UDim2.new(0, 16, 0, 66)
             tagline.BackgroundTransparency = 1
             tagline.Text = "aimbot · esp · silent · resolver · projectile · humanized · utility"
-            tagline.TextColor3 = MUT
-            tagline.Font = FONT
-            tagline.TextSize = 10
+            tagline.TextColor3 = MUT; tagline.Font = FONT; tagline.TextSize = 10
             tagline.TextXAlignment = Enum.TextXAlignment.Left
             tagline.Parent = hero
 
@@ -2437,24 +2612,17 @@ local function buildUI()
             madeLbl.Position = UDim2.new(0, 16, 0, 86)
             madeLbl.BackgroundTransparency = 1
             madeLbl.Text = "developed by "..BRAND.author
-            madeLbl.TextColor3 = TXT
-            madeLbl.Font = FONT
-            madeLbl.TextSize = 11
+            madeLbl.TextColor3 = TXT; madeLbl.Font = FONT; madeLbl.TextSize = 11
             madeLbl.TextXAlignment = Enum.TextXAlignment.Left
             madeLbl.Parent = hero
 
-            -- author card
             section(p, "author")
             local ac = Instance.new("Frame")
             ac.Size = UDim2.new(1, 0, 0, 66)
-            ac.BackgroundColor3 = BG3
-            ac.BackgroundTransparency = 0.15
-            ac.BorderSizePixel = 0
-            ac.LayoutOrder = ord()
-            ac.Parent = p
+            ac.BackgroundColor3 = BG3; ac.BackgroundTransparency = 0.15
+            ac.BorderSizePixel = 0; ac.LayoutOrder = ord(); ac.Parent = p
             local acc = Instance.new("UICorner"); acc.CornerRadius = UDim.new(0, 8); acc.Parent = ac
 
-            -- avatar
             local av = Instance.new("ImageLabel")
             av.Size = UDim2.new(0, 44, 0, 44)
             av.Position = UDim2.new(0, 12, 0.5, -22)
@@ -2475,9 +2643,7 @@ local function buildUI()
             aName.Position = UDim2.new(0, 66, 0, 12)
             aName.BackgroundTransparency = 1
             aName.Text = BRAND.author
-            aName.TextColor3 = TXT
-            aName.Font = FONTB
-            aName.TextSize = 15
+            aName.TextColor3 = TXT; aName.Font = FONTB; aName.TextSize = 15
             aName.TextXAlignment = Enum.TextXAlignment.Left
             aName.Parent = ac
 
@@ -2486,78 +2652,52 @@ local function buildUI()
             aRole.Position = UDim2.new(0, 66, 0, 34)
             aRole.BackgroundTransparency = 1
             aRole.Text = "developer · maintainer · owner"
-            aRole.TextColor3 = MUT
-            aRole.Font = FONT
-            aRole.TextSize = 10
+            aRole.TextColor3 = MUT; aRole.Font = FONT; aRole.TextSize = 10
             aRole.TextXAlignment = Enum.TextXAlignment.Left
             aRole.Parent = ac
 
-            -- contact / links
             section(p, "contact")
 
             local function contactRow(icon, label, value, copyText, color)
                 local f = Instance.new("Frame")
                 f.Size = UDim2.new(1, 0, 0, 40)
-                f.BackgroundColor3 = BG3
-                f.BackgroundTransparency = 0.15
-                f.BorderSizePixel = 0
-                f.LayoutOrder = ord()
-                f.Parent = p
+                f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.15
+                f.BorderSizePixel = 0; f.LayoutOrder = ord(); f.Parent = p
                 local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 7); c.Parent = f
 
-                -- icon container
                 local ic = Instance.new("Frame")
                 ic.Size = UDim2.new(0, 28, 0, 28)
                 ic.Position = UDim2.new(0, 10, 0.5, -14)
-                ic.BackgroundColor3 = color
-                ic.BackgroundTransparency = 0.85
-                ic.BorderSizePixel = 0
-                ic.Parent = f
+                ic.BackgroundColor3 = color; ic.BackgroundTransparency = 0.85
+                ic.BorderSizePixel = 0; ic.Parent = f
                 local icc = Instance.new("UICorner"); icc.CornerRadius = UDim.new(0, 6); icc.Parent = ic
 
                 local icT = Instance.new("TextLabel")
-                icT.Size = UDim2.new(1, 0, 1, 0)
-                icT.BackgroundTransparency = 1
-                icT.Text = icon
-                icT.TextColor3 = color
-                icT.Font = FONTB
-                icT.TextSize = 16
-                icT.Parent = ic
+                icT.Size = UDim2.new(1, 0, 1, 0); icT.BackgroundTransparency = 1
+                icT.Text = icon; icT.TextColor3 = color
+                icT.Font = FONTB; icT.TextSize = 16; icT.Parent = ic
 
                 local lbl = Instance.new("TextLabel")
                 lbl.Size = UDim2.new(0, 90, 1, 0)
                 lbl.Position = UDim2.new(0, 48, 0, 0)
-                lbl.BackgroundTransparency = 1
-                lbl.Text = label
-                lbl.TextColor3 = MUT
-                lbl.Font = FONT
-                lbl.TextSize = 11
-                lbl.TextXAlignment = Enum.TextXAlignment.Left
-                lbl.Parent = f
+                lbl.BackgroundTransparency = 1; lbl.Text = label
+                lbl.TextColor3 = MUT; lbl.Font = FONT; lbl.TextSize = 11
+                lbl.TextXAlignment = Enum.TextXAlignment.Left; lbl.Parent = f
 
                 local valL = Instance.new("TextLabel")
                 valL.Size = UDim2.new(1, -150, 1, 0)
                 valL.Position = UDim2.new(0, 138, 0, 0)
-                valL.BackgroundTransparency = 1
-                valL.Text = value
-                valL.TextColor3 = TXT
-                valL.Font = FONT
-                valL.TextSize = 11
-                valL.TextXAlignment = Enum.TextXAlignment.Left
-                valL.Parent = f
+                valL.BackgroundTransparency = 1; valL.Text = value
+                valL.TextColor3 = TXT; valL.Font = FONT; valL.TextSize = 11
+                valL.TextXAlignment = Enum.TextXAlignment.Left; valL.Parent = f
 
                 local copyBtn = Instance.new("TextButton")
                 copyBtn.Size = UDim2.new(0, 56, 0, 22)
                 copyBtn.Position = UDim2.new(1, -66, 0.5, -11)
-                copyBtn.BackgroundColor3 = color
-                copyBtn.BackgroundTransparency = 0.7
-                copyBtn.BorderSizePixel = 0
-                copyBtn.Text = "copy"
-                copyBtn.TextColor3 = TXT
-                copyBtn.Font = FONT
-                copyBtn.TextSize = 10
-                copyBtn.AutoButtonColor = false
-                copyBtn.Parent = f
+                copyBtn.BackgroundColor3 = color; copyBtn.BackgroundTransparency = 0.7
+                copyBtn.BorderSizePixel = 0; copyBtn.Text = "copy"
+                copyBtn.TextColor3 = TXT; copyBtn.Font = FONT; copyBtn.TextSize = 10
+                copyBtn.AutoButtonColor = false; copyBtn.Parent = f
                 local cbc = Instance.new("UICorner"); cbc.CornerRadius = UDim.new(0, 5); cbc.Parent = copyBtn
 
                 copyBtn.MouseEnter:Connect(function()
@@ -2582,10 +2722,8 @@ local function buildUI()
                 Color3.fromRGB(88, 101, 242))
             contactRow("G", "github",   BRAND.github,   BRAND.github_url,
                 Color3.fromRGB(180, 180, 200))
-            contactRow("V", "version",  BRAND.version,  BRAND.version,
-                ACC)
+            contactRow("V", "version",  BRAND.version,  BRAND.version, ACC)
 
-            -- features
             section(p, "features")
             local features = {
                 {"combat",   "aimbot, silent aim, trigger, kill aura, hitbox, spinbot"},
@@ -2596,11 +2734,8 @@ local function buildUI()
             for _, cr in ipairs(features) do
                 local f = Instance.new("Frame")
                 f.Size = UDim2.new(1, 0, 0, 32)
-                f.BackgroundColor3 = BG3
-                f.BackgroundTransparency = 0.25
-                f.BorderSizePixel = 0
-                f.LayoutOrder = ord()
-                f.Parent = p
+                f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.25
+                f.BorderSizePixel = 0; f.LayoutOrder = ord(); f.Parent = p
                 local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 6); c.Parent = f
                 local k = Instance.new("TextLabel")
                 k.Size = UDim2.new(0, 80, 1, 0); k.Position = UDim2.new(0, 10, 0, 0)
@@ -2614,15 +2749,11 @@ local function buildUI()
                 v.TextXAlignment = Enum.TextXAlignment.Left; v.Parent = f
             end
 
-            -- credits
             section(p, "credits")
             local credCard = Instance.new("Frame")
             credCard.Size = UDim2.new(1, 0, 0, 54)
-            credCard.BackgroundColor3 = BG3
-            credCard.BackgroundTransparency = 0.2
-            credCard.BorderSizePixel = 0
-            credCard.LayoutOrder = ord()
-            credCard.Parent = p
+            credCard.BackgroundColor3 = BG3; credCard.BackgroundTransparency = 0.2
+            credCard.BorderSizePixel = 0; credCard.LayoutOrder = ord(); credCard.Parent = p
             local ccc = Instance.new("UICorner"); ccc.CornerRadius = UDim.new(0, 7); ccc.Parent = credCard
 
             local cName = Instance.new("TextLabel")
@@ -2630,23 +2761,122 @@ local function buildUI()
             cName.Position = UDim2.new(0, 14, 0, 8)
             cName.BackgroundTransparency = 1
             cName.Text = "created & maintained by "..BRAND.author
-            cName.TextColor3 = TXT
-            cName.Font = FONT
-            cName.TextSize = 11
-            cName.TextXAlignment = Enum.TextXAlignment.Left
-            cName.Parent = credCard
+            cName.TextColor3 = TXT; cName.Font = FONT; cName.TextSize = 11
+            cName.TextXAlignment = Enum.TextXAlignment.Left; cName.Parent = credCard
 
             local cInfo = Instance.new("TextLabel")
             cInfo.Size = UDim2.new(1, -20, 0, 18)
             cInfo.Position = UDim2.new(0, 14, 0, 28)
             cInfo.BackgroundTransparency = 1
             cInfo.Text = "all features self-implemented · no external libs"
-            cInfo.TextColor3 = MUT
-            cInfo.Font = FONT
-            cInfo.TextSize = 10
-            cInfo.TextXAlignment = Enum.TextXAlignment.Left
-            cInfo.Parent = credCard
+            cInfo.TextColor3 = MUT; cInfo.Font = FONT; cInfo.TextSize = 10
+            cInfo.TextXAlignment = Enum.TextXAlignment.Left; cInfo.Parent = credCard
         end)
+    end
+
+    -- ═══ SAVE MODAL ═══
+    local saveModal
+    local function openSaveModal()
+        if saveModal then saveModal:Destroy() end
+        saveModal = Instance.new("Frame")
+        saveModal.Size = UDim2.new(1, 0, 1, 0)
+        saveModal.BackgroundColor3 = Color3.new(0, 0, 0)
+        saveModal.BackgroundTransparency = 0.5
+        saveModal.BorderSizePixel = 0
+        saveModal.ZIndex = 950
+        saveModal.Parent = gui
+
+        local box = Instance.new("Frame")
+        box.Size = UDim2.new(0, 320, 0, 170)
+        box.Position = UDim2.new(0.5, -160, 0.5, -85)
+        box.BackgroundColor3 = BG2
+        box.BorderSizePixel = 0
+        box.ZIndex = 951
+        box.Parent = saveModal
+        local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 10); bc.Parent = box
+
+        local title = Instance.new("TextLabel")
+        title.Size = UDim2.new(1, -20, 0, 24)
+        title.Position = UDim2.new(0, 0, 0, 12)
+        title.BackgroundTransparency = 1
+        title.Text = "save config as"
+        title.TextColor3 = TXT
+        title.Font = FONTB
+        title.TextSize = 14
+        title.ZIndex = 952
+        title.Parent = box
+
+        local inputWrap = Instance.new("Frame")
+        inputWrap.Size = UDim2.new(1, -40, 0, 38)
+        inputWrap.Position = UDim2.new(0, 20, 0, 48)
+        inputWrap.BackgroundColor3 = BG3
+        inputWrap.BorderSizePixel = 0
+        inputWrap.ZIndex = 952
+        inputWrap.Parent = box
+        local iwc = Instance.new("UICorner"); iwc.CornerRadius = UDim.new(0, 6); iwc.Parent = inputWrap
+
+        local input = Instance.new("TextBox")
+        input.Size = UDim2.new(1, -16, 1, 0)
+        input.Position = UDim2.new(0, 8, 0, 0)
+        input.BackgroundTransparency = 1
+        input.Text = Meta.last or ""
+        input.PlaceholderText = "e.g. pvp, farm, default"
+        input.PlaceholderColor3 = DIM
+        input.TextColor3 = TXT
+        input.Font = FONT
+        input.TextSize = 12
+        input.TextXAlignment = Enum.TextXAlignment.Left
+        input.ClearTextOnFocus = false
+        input.ZIndex = 953
+        input.Parent = inputWrap
+
+        local saveB = Instance.new("TextButton")
+        saveB.Size = UDim2.new(0, 140, 0, 34)
+        saveB.Position = UDim2.new(0, 20, 1, -48)
+        saveB.BackgroundColor3 = Color3.fromRGB(40, 100, 65)
+        saveB.BorderSizePixel = 0
+        saveB.Text = "save"
+        saveB.TextColor3 = TXT
+        saveB.Font = FONT
+        saveB.TextSize = 12
+        saveB.AutoButtonColor = false
+        saveB.ZIndex = 952
+        saveB.Parent = box
+        local sbc = Instance.new("UICorner"); sbc.CornerRadius = UDim.new(0, 6); sbc.Parent = saveB
+
+        local cancelB = Instance.new("TextButton")
+        cancelB.Size = UDim2.new(0, 140, 0, 34)
+        cancelB.Position = UDim2.new(1, -160, 1, -48)
+        cancelB.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+        cancelB.BorderSizePixel = 0
+        cancelB.Text = "cancel"
+        cancelB.TextColor3 = TXT
+        cancelB.Font = FONT
+        cancelB.TextSize = 12
+        cancelB.AutoButtonColor = false
+        cancelB.ZIndex = 952
+        cancelB.Parent = box
+        local cbc = Instance.new("UICorner"); cbc.CornerRadius = UDim.new(0, 6); cbc.Parent = cancelB
+
+        saveB.MouseButton1Click:Connect(function()
+            local nm = input.Text
+            if saveConfigNamed(nm) then
+                notif("config", "saved: "..nm, GRN)
+                if saveModal then saveModal:Destroy(); saveModal = nil end
+                local parent2 = (gethui and gethui()) or CoreGui
+                local old2 = parent2:FindFirstChild("MnhatHubUI")
+                if old2 then old2:Destroy() end
+                buildUI()
+            else
+                notif("config", "invalid name", RED)
+            end
+        end)
+
+        cancelB.MouseButton1Click:Connect(function()
+            if saveModal then saveModal:Destroy(); saveModal = nil end
+        end)
+
+        pcall(function() input:CaptureFocus() end)
     end
 
     -- ═══ TAB 6: SETTINGS ═══
@@ -2658,43 +2888,127 @@ local function buildUI()
             toggle(p, "notifications", CFG.ui, "notifications")
             keybind(p, "menu toggle", CFG.ui, "toggle_key")
             slider(p, "anim speed", CFG.ui, "anim_speed", 5, 30, 1, 10)
+
             section(p, "config")
-            bigBtn(p, "save config", Color3.fromRGB(40, 100, 65), function()
+            local curInfo = Instance.new("TextLabel")
+            curInfo.Size = UDim2.new(1, 0, 0, 28)
+            curInfo.BackgroundColor3 = BG3
+            curInfo.BackgroundTransparency = 0.15
+            curInfo.BorderSizePixel = 0
+            curInfo.LayoutOrder = ord()
+            curInfo.Parent = p
+            local cic = Instance.new("UICorner"); cic.CornerRadius = UDim.new(0, 5); cic.Parent = curInfo
+            local cip = Instance.new("UIPadding"); cip.PaddingLeft = UDim.new(0, 10); cip.Parent = curInfo
+            curInfo.Text = "current: "..(Meta.last ~= "" and Meta.last or "none")
+            curInfo.TextColor3 = TXT
+            curInfo.Font = FONT
+            curInfo.TextSize = 11
+            curInfo.TextXAlignment = Enum.TextXAlignment.Left
+
+            toggle(p, "auto-load on start", Meta, "autoload", function(on)
+                saveMeta()
+                if on then
+                    if Meta.last == "" then
+                        notif("autoload", "pick a config first", Color3.fromRGB(255,180,80))
+                    else
+                        notif("autoload", "will load: "..Meta.last.." on start", GRN)
+                    end
+                else
+                    notif("autoload", "off", MUT)
+                end
+            end)
+
+            bigBtn(p, "save current as...", Color3.fromRGB(40, 100, 65), function()
                 if not writefile then notif("config", "no writefile", RED); return end
-                local function ser(t)
-                    local out = {}
-                    for k, v in pairs(t) do
-                        if type(v) == "table" then out[k] = ser(v)
-                        elseif typeof(v) == "EnumItem" then out[k] = {__enum = v.EnumType.Name, name = v.Name}
-                        elseif typeof(v) == "Color3" then out[k] = {__color = true, r = v.R, g = v.G, b = v.B}
-                        elseif type(v) == "number" or type(v) == "string" or type(v) == "boolean" then out[k] = v
+                openSaveModal()
+            end)
+
+            section(p, "saved configs")
+            if #Meta.names == 0 then
+                local empty = Instance.new("TextLabel")
+                empty.Size = UDim2.new(1, 0, 0, 32)
+                empty.BackgroundColor3 = BG3
+                empty.BackgroundTransparency = 0.3
+                empty.BorderSizePixel = 0
+                empty.LayoutOrder = ord()
+                empty.Parent = p
+                local ec = Instance.new("UICorner"); ec.CornerRadius = UDim.new(0, 5); ec.Parent = empty
+                empty.Text = "no saved configs — save one first"
+                empty.TextColor3 = MUT
+                empty.Font = FONT
+                empty.TextSize = 11
+                empty.TextXAlignment = Enum.TextXAlignment.Center
+            else
+                for _, nm in ipairs(Meta.names) do
+                    local row = Instance.new("Frame")
+                    row.Size = UDim2.new(1, 0, 0, 34)
+                    row.BackgroundColor3 = BG3
+                    row.BackgroundTransparency = 0.15
+                    row.BorderSizePixel = 0
+                    row.LayoutOrder = ord()
+                    row.Parent = p
+                    local rc = Instance.new("UICorner"); rc.CornerRadius = UDim.new(0, 6); rc.Parent = row
+
+                    local lbl = Instance.new("TextLabel")
+                    lbl.Size = UDim2.new(1, -120, 1, 0)
+                    lbl.Position = UDim2.new(0, 12, 0, 0)
+                    lbl.BackgroundTransparency = 1
+                    lbl.Text = nm
+                    lbl.TextColor3 = (nm == Meta.last) and ACC or TXT
+                    lbl.Font = FONT
+                    lbl.TextSize = 12
+                    lbl.TextXAlignment = Enum.TextXAlignment.Left
+                    lbl.Parent = row
+
+                    local useBtn = Instance.new("TextButton")
+                    useBtn.Size = UDim2.new(0, 52, 0, 22)
+                    useBtn.Position = UDim2.new(1, -110, 0.5, -11)
+                    useBtn.BackgroundColor3 = Color3.fromRGB(40, 100, 65)
+                    useBtn.BackgroundTransparency = 0.3
+                    useBtn.BorderSizePixel = 0
+                    useBtn.Text = "use"
+                    useBtn.TextColor3 = TXT
+                    useBtn.Font = FONT
+                    useBtn.TextSize = 10
+                    useBtn.AutoButtonColor = false
+                    useBtn.Parent = row
+                    local ubc = Instance.new("UICorner"); ubc.CornerRadius = UDim.new(0, 5); ubc.Parent = useBtn
+                    useBtn.MouseButton1Click:Connect(function()
+                        if loadConfigNamed(nm) then
+                            notif("config", "loaded: "..nm, GRN)
+                            local parent2 = (gethui and gethui()) or CoreGui
+                            local old2 = parent2:FindFirstChild("MnhatHubUI")
+                            if old2 then old2:Destroy() end
+                            buildUI()
+                        else
+                            notif("config", "load failed", RED)
                         end
-                    end
-                    return out
+                    end)
+
+                    local delBtn = Instance.new("TextButton")
+                    delBtn.Size = UDim2.new(0, 28, 0, 22)
+                    delBtn.Position = UDim2.new(1, -54, 0.5, -11)
+                    delBtn.BackgroundColor3 = Color3.fromRGB(100, 50, 50)
+                    delBtn.BackgroundTransparency = 0.3
+                    delBtn.BorderSizePixel = 0
+                    delBtn.Text = "X"
+                    delBtn.TextColor3 = TXT
+                    delBtn.Font = FONT
+                    delBtn.TextSize = 11
+                    delBtn.AutoButtonColor = false
+                    delBtn.Parent = row
+                    local dbc = Instance.new("UICorner"); dbc.CornerRadius = UDim.new(0, 5); dbc.Parent = delBtn
+                    delBtn.MouseButton1Click:Connect(function()
+                        deleteConfigNamed(nm)
+                        notif("config", "deleted: "..nm, Color3.fromRGB(255,180,80))
+                        local parent2 = (gethui and gethui()) or CoreGui
+                        local old2 = parent2:FindFirstChild("MnhatHubUI")
+                        if old2 then old2:Destroy() end
+                        buildUI()
+                    end)
                 end
-                writefile("mnhat_v36.json", HttpService:JSONEncode(ser(CFG)))
-                notif("config", "saved", GRN)
-            end)
-            bigBtn(p, "load config", Color3.fromRGB(40, 65, 100), function()
-                if not readfile then notif("config", "no readfile", RED); return end
-                local data = HttpService:JSONDecode(readfile("mnhat_v36.json"))
-                local function apply(t, s)
-                    for k, v in pairs(s) do
-                        if type(v) == "table" then
-                            if v.__enum then
-                                local et = Enum[v.__enum]
-                                if et then t[k] = et[v.name] end
-                            elseif v.__color then
-                                t[k] = Color3.new(v.r, v.g, v.b)
-                            elseif type(t[k]) == "table" then
-                                apply(t[k], v)
-                            end
-                        else t[k] = v end
-                    end
-                end
-                apply(CFG, data)
-                notif("config", "loaded", GRN)
-            end)
+            end
+
             bigBtn(p, "reset to default", Color3.fromRGB(100, 60, 40), function()
                 local function apply(t, s)
                     for k, v in pairs(s) do
@@ -2703,8 +3017,9 @@ local function buildUI()
                     end
                 end
                 apply(CFG, DEFAULT_CFG)
-                notif("config", "reset", Color3.fromRGB(255, 180, 80))
+                notif("config", "reset to default (not saved)", Color3.fromRGB(255, 180, 80))
             end)
+
             section(p, "shortcuts")
             local shortcuts = {
                 {"menu toggle", CFG.ui.toggle_key.Name},
@@ -2717,6 +3032,7 @@ local function buildUI()
                 {"click tp", CFG.utility.click_tp_key.Name},
                 {"save pos", "F5"}, {"load pos", "F6"},
                 {"server hop", "F7"}, {"rejoin", "F8"},
+                {"panic (disable all)", "F9"},
             }
             for _, s in ipairs(shortcuts) do
                 local row = Instance.new("Frame")
@@ -2725,12 +3041,12 @@ local function buildUI()
                 row.BorderSizePixel = 0; row.LayoutOrder = ord(); row.Parent = p
                 local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 5); c.Parent = row
                 local k = Instance.new("TextLabel")
-                k.Size = UDim2.new(0, 110, 1, 0); k.Position = UDim2.new(0, 10, 0, 0)
+                k.Size = UDim2.new(0, 130, 1, 0); k.Position = UDim2.new(0, 10, 0, 0)
                 k.BackgroundTransparency = 1; k.Text = s[1]
                 k.TextColor3 = TXT; k.Font = FONT; k.TextSize = 11
                 k.TextXAlignment = Enum.TextXAlignment.Left; k.Parent = row
                 local v = Instance.new("TextLabel")
-                v.Size = UDim2.new(1, -130, 1, 0); v.Position = UDim2.new(0, 120, 0, 0)
+                v.Size = UDim2.new(1, -150, 1, 0); v.Position = UDim2.new(0, 140, 0, 0)
                 v.BackgroundTransparency = 1; v.Text = s[2]
                 v.TextColor3 = ACC; v.Font = FONT; v.TextSize = 11
                 v.TextXAlignment = Enum.TextXAlignment.Right; v.Parent = row
@@ -2788,15 +3104,17 @@ local function buildUI()
         end
     end)
 
-    if tabBtns.main then
-        local tb = tabBtns.main
+    -- preserve tab across rebuild
+    local targetTab = __lastTab or "main"
+    local tb = tabBtns[targetTab] or tabBtns.main
+    if tb then
         tb.btn.BackgroundTransparency = 0
         tb.btn.BackgroundColor3 = BG3
         tb.ico.TextColor3 = ACC
         tb.ico.Position = UDim2.new(0,12,0,0)
         tb.lbl.TextColor3 = TXT
         tb.ind.Size = UDim2.new(0,3,0,22)
-        switchPage("main")
+        switchPage(targetTab)
     end
 
     main.Size = UDim2.new(0,0,0,0)
@@ -2809,8 +3127,13 @@ local function buildUI()
 end
 
 buildUI()
-notif("Mnhat Hub "..BRAND.version, "loaded - toggle: "..CFG.ui.toggle_key.Name, CFG.ui.accent)
+
+local startupMsg = "loaded - toggle: "..CFG.ui.toggle_key.Name
+if configLoaded then startupMsg = startupMsg.." · config: "..Meta.last end
+notif(BRAND.name.." "..BRAND.version, startupMsg, CFG.ui.accent)
+
 print("["..BRAND.name.." "..BRAND.version.."] loaded")
 print("  author: "..BRAND.author)
 print("  discord: "..BRAND.discord)
 print("  github: "..BRAND.github)
+if configLoaded then print("  config: loaded "..Meta.last) end
