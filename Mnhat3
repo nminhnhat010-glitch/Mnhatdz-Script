@@ -1,5 +1,5 @@
 -- ══════════════════════════════════════════════════════════════
---  nyx cheat v3.4  ·  universal roblox cheat suite
+--  nyx cheat v3.5  ·  universal roblox cheat suite
 --  author: nminhnhat010  ·  github.com/nminhnhat010-glitch
 -- ══════════════════════════════════════════════════════════════
 
@@ -158,12 +158,13 @@ end
 local notifGui
 local function notif(title, text, col)
     if not CFG.ui.notifications then return end
-    if not notifGui then
+    if not notifGui or not notifGui.Parent then
         local parent = (gethui and gethui()) or CoreGui
         notifGui = Instance.new("ScreenGui")
         notifGui.Name = "nyxNotifs"
         notifGui.ResetOnSpawn = false
         notifGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        notifGui.DisplayOrder = 999
         notifGui.Parent = parent
         local l = Instance.new("UIListLayout")
         l.Padding = UDim.new(0, 6)
@@ -204,12 +205,14 @@ local function notif(title, text, col)
     t2.TextXAlignment = Enum.TextXAlignment.Left; t2.Parent = f
 
     f.Position = UDim2.new(0, 300, 0, 0)
-    TweenService:Create(f, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+    TweenService:Create(f, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
         {Position = UDim2.new(0, 0, 0, 0)}):Play()
     task.delay(3, function()
-        local t = TweenService:Create(f, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-            {Position = UDim2.new(0, 300, 0, 0)})
-        t:Play(); t.Completed:Connect(function() f:Destroy() end)
+        pcall(function()
+            local t = TweenService:Create(f, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In),
+                {Position = UDim2.new(0, 300, 0, 0)})
+            t:Play(); t.Completed:Connect(function() f:Destroy() end)
+        end)
     end)
 end
 
@@ -663,11 +666,16 @@ end)
 local fovC = newD("Circle", {
     Thickness=1, Filled=false, Color=CFG.ui.accent, Transparency=0.7, NumSides=64,
 })
-RunService.RenderStepped:Connect(function()
+local fovPhase = 0
+RunService.RenderStepped:Connect(function(dt)
     if not fovC then return end
     if not CFG.aimbot.enabled or not CFG.aimbot.fov_circle then fovC.Visible = false; return end
-    fovC.Position = center(); fovC.Radius = CFG.aimbot.fov / 2
-    fovC.Color = CFG.ui.accent; fovC.Visible = true
+    fovPhase = fovPhase + dt * 3
+    fovC.Position = center()
+    fovC.Radius = CFG.aimbot.fov / 2 + math.sin(fovPhase) * 2
+    fovC.Color = CFG.ui.accent
+    fovC.Transparency = 0.6 + math.sin(fovPhase * 1.5) * 0.2
+    fovC.Visible = true
 end)
 
 -- ══════════════════════════════════════════════════════════════
@@ -738,7 +746,7 @@ RunService.Stepped:Connect(function()
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  v3.4 COMBAT EXTRAS
+--  COMBAT EXTRAS
 -- ══════════════════════════════════════════════════════════════
 
 local lastKillAura = 0
@@ -804,7 +812,7 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  v3.4 MOVEMENT EXTRAS
+--  MOVEMENT EXTRAS
 -- ══════════════════════════════════════════════════════════════
 
 UIS.JumpRequest:Connect(function()
@@ -898,7 +906,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  v3.4 VISUALS EXTRAS
+--  VISUALS EXTRAS
 -- ══════════════════════════════════════════════════════════════
 
 local origAmbient, origBright, origOutdoor
@@ -1007,7 +1015,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  v3.4 UTILITY
+--  UTILITY
 -- ══════════════════════════════════════════════════════════════
 
 LP.Idled:Connect(function()
@@ -1031,7 +1039,6 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
--- anti-kick via metatable (dynamic)
 pcall(function()
     local mt = getmetatable(LP)
     if not mt then return end
@@ -1190,7 +1197,7 @@ UIS.InputBegan:Connect(function(i, gp)
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  UI v3.4  —  5 tab · footer · author
+--  UI  v3.5  —  animation everywhere
 -- ══════════════════════════════════════════════════════════════
 
 local function buildUI()
@@ -1211,6 +1218,7 @@ local function buildUI()
     local BG2   = Color3.fromRGB(16, 16, 20)
     local BG3   = Color3.fromRGB(22, 22, 28)
     local BG4   = Color3.fromRGB(30, 30, 38)
+    local BG5   = Color3.fromRGB(38, 38, 48)
     local TXT   = Color3.fromRGB(238, 238, 245)
     local MUT   = Color3.fromRGB(130, 130, 145)
     local DIM   = Color3.fromRGB(80, 80, 95)
@@ -1233,6 +1241,7 @@ local function buildUI()
 
     local HEADER_H = 56
     local FOOTER_H = 34
+    local SIDE_W   = 140
     local FULL_SIZE = UDim2.new(0, 600, 0, 500)
     local FULL_POS  = UDim2.new(0.5, -300, 0.5, -250)
     local MIN_SIZE  = UDim2.new(0, 600, 0, HEADER_H)
@@ -1242,6 +1251,7 @@ local function buildUI()
     local side, content, statsFrame, header, footer
 
     local main = Instance.new("Frame")
+    main.Name = "main"
     main.Size = FULL_SIZE
     main.Position = FULL_POS
     main.BackgroundColor3 = BG
@@ -1262,6 +1272,15 @@ local function buildUI()
             ColorSequenceKeypoint.new(1, ACC2),
         }
         g.Rotation = 45; g.Parent = stroke
+        -- rotating gradient stroke
+        task.spawn(function()
+            local r = 45
+            while gui.Parent do
+                r = (r + 1) % 360
+                g.Rotation = r
+                task.wait(0.05)
+            end
+        end)
     end)
 
     local dragging, dragStart, startPos
@@ -1292,6 +1311,7 @@ local function buildUI()
         end
     end)
 
+    -- animated gradient bg
     pcall(function()
         local bgLayer = Instance.new("Frame")
         bgLayer.Size = UDim2.new(1,0,1,0); bgLayer.BackgroundColor3 = BG
@@ -1313,6 +1333,7 @@ local function buildUI()
         end)
     end)
 
+    -- floating orbs
     pcall(function()
         local orbLayer = Instance.new("Frame")
         orbLayer.Size = UDim2.new(1,0,1,0); orbLayer.BackgroundTransparency = 1
@@ -1365,6 +1386,7 @@ local function buildUI()
         line.ZIndex = 11; line.Parent = header
     end)
 
+    -- avatar
     pcall(function()
         local url = ""
         pcall(function()
@@ -1379,6 +1401,15 @@ local function buildUI()
         pcall(function()
             local s = Instance.new("UIStroke")
             s.Color = ACC; s.Thickness = 1.5; s.Transparency = 0.2; s.Parent = a
+            -- pulse the avatar stroke
+            task.spawn(function()
+                local t = 0
+                while gui.Parent do
+                    t = t + 0.08
+                    s.Transparency = 0.2 + 0.3 * math.sin(t)
+                    task.wait(0.05)
+                end
+            end)
         end)
     end)
 
@@ -1393,12 +1424,13 @@ local function buildUI()
         local v = Instance.new("TextLabel")
         v.Size = UDim2.new(0,200,0,12); v.Position = UDim2.new(0,58,0,29)
         v.BackgroundTransparency = 1
-        v.Text = "v3.4  ·  " .. tostring(LP.DisplayName)
+        v.Text = "v3.5  ·  " .. tostring(LP.DisplayName)
         v.TextColor3 = MUT; v.Font = FONT; v.TextSize = 10
         v.TextXAlignment = Enum.TextXAlignment.Left
         v.ZIndex = 12; v.Parent = header
     end)
 
+    -- stats
     pcall(function()
         statsFrame = Instance.new("Frame")
         statsFrame.Size = UDim2.new(0,190,0,34); statsFrame.Position = UDim2.new(1,-250,0.5,-17)
@@ -1448,10 +1480,10 @@ local function buildUI()
         b.AutoButtonColor = false; b.ZIndex = 13; b.Parent = header
         local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0,7); c.Parent = b
         b.MouseEnter:Connect(function()
-            tw(b, 0.12, {BackgroundTransparency=0.2, BackgroundColor3=hoverCol or col})
+            tw(b, 0.12, {BackgroundTransparency=0.2, BackgroundColor3=hoverCol or col, Rotation=90})
         end)
         b.MouseLeave:Connect(function()
-            tw(b, 0.12, {BackgroundTransparency=0.88, BackgroundColor3=col})
+            tw(b, 0.12, {BackgroundTransparency=0.88, BackgroundColor3=col, Rotation=0})
         end)
         return b
     end
@@ -1503,6 +1535,7 @@ local function buildUI()
         end
     end)
 
+    -- FOOTER
     footer = Instance.new("Frame")
     footer.Name = "footer"
     footer.Size = UDim2.new(1, 0, 0, FOOTER_H)
@@ -1528,7 +1561,7 @@ local function buildUI()
         local versionL = Instance.new("TextLabel")
         versionL.Size = UDim2.new(0, 200, 1, 0); versionL.Position = UDim2.new(0.5, -100, 0, 0)
         versionL.BackgroundTransparency = 1
-        versionL.Text = "v3.4  ·  " .. CFG.ui.toggle_key.Name .. " = menu"
+        versionL.Text = "v3.5  ·  " .. CFG.ui.toggle_key.Name .. " = menu"
         versionL.TextColor3 = DIM; versionL.Font = FONT; versionL.TextSize = 10
         versionL.ZIndex = 11; versionL.Parent = footer
 
@@ -1539,6 +1572,8 @@ local function buildUI()
         ghBtn.TextColor3 = ACC; ghBtn.Font = FONT; ghBtn.TextSize = 10
         ghBtn.TextXAlignment = Enum.TextXAlignment.Right
         ghBtn.AutoButtonColor = false; ghBtn.ZIndex = 11; ghBtn.Parent = footer
+        ghBtn.MouseEnter:Connect(function() tw(ghBtn, 0.12, {TextColor3 = Color3.new(1,1,1)}) end)
+        ghBtn.MouseLeave:Connect(function() tw(ghBtn, 0.12, {TextColor3 = ACC}) end)
         ghBtn.MouseButton1Click:Connect(function()
             pcall(function()
                 if setclipboard then setclipboard("https://github.com/nminhnhat010-glitch") end
@@ -1547,63 +1582,60 @@ local function buildUI()
         end)
     end)
 
-    pcall(function()
-        side = Instance.new("Frame")
-        side.Name = "sidebar"
-        side.Size = UDim2.new(0, 140, 0, BODY_H)
-        side.Position = UDim2.new(0, 0, 0, HEADER_H)
-        side.BackgroundColor3 = BG2; side.BackgroundTransparency = 0.35
-        side.BorderSizePixel = 0; side.ZIndex = 10; side.Parent = main
-        local l = Instance.new("UIListLayout")
-        l.Padding = UDim.new(0,3); l.Parent = side
-        local pad = Instance.new("UIPadding")
-        pad.PaddingTop = UDim.new(0,10)
-        pad.PaddingLeft = UDim.new(0,8); pad.PaddingRight = UDim.new(0,8)
-        pad.Parent = side
-        local div = Instance.new("Frame")
-        div.Size = UDim2.new(0,1,1,0); div.Position = UDim2.new(1,-1,0,0)
-        div.BackgroundColor3 = Color3.fromRGB(30,30,40); div.BorderSizePixel = 0
-        div.ZIndex = 10; div.Parent = side
-    end)
+    -- SIDEBAR (manual positioning — no layout dependency)
+    side = Instance.new("Frame")
+    side.Name = "sidebar"
+    side.Size = UDim2.new(0, SIDE_W, 0, BODY_H)
+    side.Position = UDim2.new(0, 0, 0, HEADER_H)
+    side.BackgroundColor3 = BG2
+    side.BackgroundTransparency = 0.35
+    side.BorderSizePixel = 0; side.ZIndex = 10; side.Parent = main
 
-    pcall(function()
-        content = Instance.new("Frame")
-        content.Name = "content"
-        content.Size = UDim2.new(1,-140,0,BODY_H); content.Position = UDim2.new(0,140,0,HEADER_H)
-        content.BackgroundTransparency = 1; content.ZIndex = 10; content.Parent = main
-    end)
+    local sideDiv = Instance.new("Frame")
+    sideDiv.Size = UDim2.new(0, 1, 1, 0); sideDiv.Position = UDim2.new(1, -1, 0, 0)
+    sideDiv.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    sideDiv.BorderSizePixel = 0; sideDiv.ZIndex = 10; sideDiv.Parent = side
 
+    -- CONTENT
+    content = Instance.new("Frame")
+    content.Name = "content"
+    content.Size = UDim2.new(1, -SIDE_W, 0, BODY_H)
+    content.Position = UDim2.new(0, SIDE_W, 0, HEADER_H)
+    content.BackgroundTransparency = 1; content.ZIndex = 10; content.Parent = main
+
+    -- SEARCH
     local searchBox
+    local searchWrap = Instance.new("Frame")
+    searchWrap.Size = UDim2.new(1,-24,0,34); searchWrap.Position = UDim2.new(0,12,0,10)
+    searchWrap.BackgroundColor3 = BG3; searchWrap.BackgroundTransparency = 0.2
+    searchWrap.BorderSizePixel = 0; searchWrap.ZIndex = 11; searchWrap.Parent = content
+    local swc = Instance.new("UICorner"); swc.CornerRadius = UDim.new(0,7); swc.Parent = searchWrap
+    local swStroke
     pcall(function()
-        if not content then return end
-        local wrap = Instance.new("Frame")
-        wrap.Size = UDim2.new(1,-24,0,34); wrap.Position = UDim2.new(0,12,0,10)
-        wrap.BackgroundColor3 = BG3; wrap.BackgroundTransparency = 0.2
-        wrap.BorderSizePixel = 0; wrap.ZIndex = 11; wrap.Parent = content
-        local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0,7); c.Parent = wrap
-        pcall(function()
-            local s = Instance.new("UIStroke")
-            s.Color = Color3.fromRGB(35,35,45); s.Thickness = 1; s.Parent = wrap
-        end)
-
-        searchBox = Instance.new("TextBox")
-        searchBox.Size = UDim2.new(1,-20,1,0); searchBox.Position = UDim2.new(0,10,0,0)
-        searchBox.BackgroundTransparency = 1; searchBox.Text = ""
-        searchBox.PlaceholderText = "search settings..."
-        searchBox.PlaceholderColor3 = DIM; searchBox.TextColor3 = TXT
-        searchBox.Font = FONT; searchBox.TextSize = 12
-        searchBox.TextXAlignment = Enum.TextXAlignment.Left
-        searchBox.ClearTextOnFocus = false
-        searchBox.ZIndex = 12; searchBox.Parent = wrap
+        swStroke = Instance.new("UIStroke")
+        swStroke.Color = Color3.fromRGB(35,35,45); swStroke.Thickness = 1; swStroke.Parent = searchWrap
     end)
 
-    local pagesWrap
-    pcall(function()
-        if not content then return end
-        pagesWrap = Instance.new("Frame")
-        pagesWrap.Size = UDim2.new(1,0,1,-54); pagesWrap.Position = UDim2.new(0,0,0,54)
-        pagesWrap.BackgroundTransparency = 1; pagesWrap.ZIndex = 10; pagesWrap.Parent = content
+    searchBox = Instance.new("TextBox")
+    searchBox.Size = UDim2.new(1,-20,1,0); searchBox.Position = UDim2.new(0,10,0,0)
+    searchBox.BackgroundTransparency = 1; searchBox.Text = ""
+    searchBox.PlaceholderText = "search settings..."
+    searchBox.PlaceholderColor3 = DIM; searchBox.TextColor3 = TXT
+    searchBox.Font = FONT; searchBox.TextSize = 12
+    searchBox.TextXAlignment = Enum.TextXAlignment.Left
+    searchBox.ClearTextOnFocus = false
+    searchBox.ZIndex = 12; searchBox.Parent = searchWrap
+
+    searchBox.Focused:Connect(function()
+        if swStroke then tw(swStroke, 0.15, {Color = ACC, Transparency = 0.4}) end
     end)
+    searchBox.FocusLost:Connect(function()
+        if swStroke then tw(swStroke, 0.15, {Color = Color3.fromRGB(35,35,45), Transparency = 0}) end
+    end)
+
+    local pagesWrap = Instance.new("Frame")
+    pagesWrap.Size = UDim2.new(1,0,1,-54); pagesWrap.Position = UDim2.new(0,0,0,54)
+    pagesWrap.BackgroundTransparency = 1; pagesWrap.ZIndex = 10; pagesWrap.Parent = content
 
     local pages, currentPage, tabBtns, allWidgets = {}, nil, {}, {}
 
@@ -1621,104 +1653,104 @@ local function buildUI()
         currentPage = pg
         pg.Visible = true
         pg.Position = UDim2.new(0,-30,0,0)
+        pcall(function() pg.CanvasPosition = Vector2.new(0, 0) end)
         twE(pg, 0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out,
             {Position = UDim2.new(0,0,0,0)})
     end
 
-    if side and pagesWrap then
-        local tabs = {
-            { name="main",     icon=">", label="Main" },
-            { name="esp",      icon="o", label="ESP" },
-            { name="movement", icon="*", label="Movement" },
-            { name="utility",  icon="!", label="Utility" },
-            { name="settings", icon="#", label="Settings" },
-        }
-        for i, t in ipairs(tabs) do
-            local ok, err = pcall(function()
-                local btn = Instance.new("TextButton")
-                btn.Size = UDim2.new(1,0,0,38)
-                btn.BackgroundColor3 = BG2; btn.BackgroundTransparency = 1
-                btn.BorderSizePixel = 0; btn.Text = ""
-                btn.LayoutOrder = i; btn.AutoButtonColor = false
-                btn.ZIndex = 11; btn.Parent = side
-                local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0,7); c.Parent = btn
+    -- TABS (manual positioning — no UIListLayout dependency)
+    local tabs = {
+        { name="main",     icon=">", label="Main" },
+        { name="esp",      icon="o", label="ESP" },
+        { name="movement", icon="*", label="Movement" },
+        { name="utility",  icon="!", label="Utility" },
+        { name="settings", icon="#", label="Settings" },
+    }
+    for i, t in ipairs(tabs) do
+        local btn = Instance.new("TextButton")
+        btn.Name = "tab_" .. t.name
+        btn.Size = UDim2.new(1, -16, 0, 38)
+        btn.Position = UDim2.new(0, 8, 0, 10 + (i-1) * 41)
+        btn.BackgroundColor3 = BG2; btn.BackgroundTransparency = 1
+        btn.BorderSizePixel = 0; btn.Text = ""
+        btn.AutoButtonColor = false
+        btn.ZIndex = 11; btn.Parent = side
+        local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0,7); c.Parent = btn
 
-                local ind = Instance.new("Frame")
-                ind.Size = UDim2.new(0,3,0,0); ind.Position = UDim2.new(0,0,0.5,0)
-                ind.BackgroundColor3 = ACC; ind.BorderSizePixel = 0
-                ind.ZIndex = 12; ind.Parent = btn
+        local ind = Instance.new("Frame")
+        ind.Size = UDim2.new(0,3,0,0); ind.Position = UDim2.new(0,0,0.5,0)
+        ind.BackgroundColor3 = ACC; ind.BorderSizePixel = 0
+        ind.ZIndex = 12; ind.Parent = btn
 
-                local icoL = Instance.new("TextLabel")
-                icoL.Size = UDim2.new(0,24,1,0); icoL.Position = UDim2.new(0,10,0,0)
-                icoL.BackgroundTransparency = 1; icoL.Text = t.icon
-                icoL.TextColor3 = MUT; icoL.Font = FONT; icoL.TextSize = 16
-                icoL.ZIndex = 12; icoL.Parent = btn
+        local icoL = Instance.new("TextLabel")
+        icoL.Size = UDim2.new(0,24,1,0); icoL.Position = UDim2.new(0,10,0,0)
+        icoL.BackgroundTransparency = 1; icoL.Text = t.icon
+        icoL.TextColor3 = MUT; icoL.Font = FONT; icoL.TextSize = 16
+        icoL.ZIndex = 12; icoL.Parent = btn
 
-                local lblL = Instance.new("TextLabel")
-                lblL.Size = UDim2.new(1,-38,1,0); lblL.Position = UDim2.new(0,34,0,0)
-                lblL.BackgroundTransparency = 1; lblL.Text = t.label
-                lblL.TextColor3 = MUT; lblL.Font = FONT; lblL.TextSize = 12
-                lblL.TextXAlignment = Enum.TextXAlignment.Left
-                lblL.ZIndex = 12; lblL.Parent = btn
+        local lblL = Instance.new("TextLabel")
+        lblL.Size = UDim2.new(1,-38,1,0); lblL.Position = UDim2.new(0,34,0,0)
+        lblL.BackgroundTransparency = 1; lblL.Text = t.label
+        lblL.TextColor3 = MUT; lblL.Font = FONT; lblL.TextSize = 12
+        lblL.TextXAlignment = Enum.TextXAlignment.Left
+        lblL.ZIndex = 12; lblL.Parent = btn
 
-                tabBtns[t.name] = { btn=btn, ind=ind, ico=icoL, lbl=lblL }
+        tabBtns[t.name] = { btn=btn, ind=ind, ico=icoL, lbl=lblL }
 
-                local page = Instance.new("ScrollingFrame")
-                page.Name = t.name
-                page.Size = UDim2.new(1,0,1,0)
-                page.BackgroundTransparency = 1; page.BorderSizePixel = 0
-                page.ScrollBarThickness = 3
-                page.ScrollBarImageColor3 = ACC
-                page.ScrollBarImageTransparency = 0.4
-                page.CanvasSize = UDim2.new(0,0,0,0)
-                page.Visible = false; page.Position = UDim2.new(0,0,0,0)
-                page.ZIndex = 10; page.Parent = pagesWrap
+        local page = Instance.new("ScrollingFrame")
+        page.Name = t.name
+        page.Size = UDim2.new(1,0,1,0)
+        page.BackgroundTransparency = 1; page.BorderSizePixel = 0
+        page.ScrollBarThickness = 3
+        page.ScrollBarImageColor3 = ACC
+        page.ScrollBarImageTransparency = 0.4
+        page.CanvasSize = UDim2.new(0,0,0,0)
+        page.Visible = false; page.Position = UDim2.new(0,0,0,0)
+        page.ZIndex = 10; page.Parent = pagesWrap
 
-                local auto = pcall(function() page.AutomaticCanvasSize = Enum.AutomaticSize.Y end)
-                if not auto then page.CanvasSize = UDim2.new(0,0,0,9999) end
+        local auto = pcall(function() page.AutomaticCanvasSize = Enum.AutomaticSize.Y end)
+        if not auto then page.CanvasSize = UDim2.new(0,0,0,9999) end
 
-                local l = Instance.new("UIListLayout")
-                l.Padding = UDim.new(0,5); l.Parent = page
-                local pad = Instance.new("UIPadding")
-                pad.PaddingTop = UDim.new(0,6)
-                pad.PaddingLeft = UDim.new(0,14); pad.PaddingRight = UDim.new(0,14)
-                pad.PaddingBottom = UDim.new(0,12)
-                pad.Parent = page
-                pages[t.name] = page
+        local l = Instance.new("UIListLayout")
+        l.Padding = UDim.new(0,5); l.Parent = page
+        local pad = Instance.new("UIPadding")
+        pad.PaddingTop = UDim.new(0,6)
+        pad.PaddingLeft = UDim.new(0,14); pad.PaddingRight = UDim.new(0,14)
+        pad.PaddingBottom = UDim.new(0,12)
+        pad.Parent = page
+        pages[t.name] = page
 
-                btn.MouseEnter:Connect(function()
-                    if currentPage ~= page then
-                        tw(btn, 0.15, {BackgroundTransparency=0, BackgroundColor3=BG3})
-                        tw(icoL, 0.15, {TextColor3=TXT})
-                        tw(lblL, 0.15, {TextColor3=TXT})
-                    end
-                end)
-                btn.MouseLeave:Connect(function()
-                    if currentPage ~= page then
-                        tw(btn, 0.15, {BackgroundTransparency=1})
-                        tw(icoL, 0.15, {TextColor3=MUT})
-                        tw(lblL, 0.15, {TextColor3=MUT})
-                    end
-                end)
-                btn.MouseButton1Click:Connect(function()
-                    for _, tb in pairs(tabBtns) do
-                        tw(tb.btn, 0.15, {BackgroundTransparency=1})
-                        tw(tb.ico, 0.15, {TextColor3=MUT})
-                        tw(tb.lbl, 0.15, {TextColor3=MUT})
-                        tw(tb.ind, 0.2, {Size=UDim2.new(0,3,0,0)})
-                    end
-                    tw(btn, 0.2, {BackgroundTransparency=0, BackgroundColor3=BG3})
-                    tw(icoL, 0.2, {TextColor3=ACC})
-                    tw(lblL, 0.2, {TextColor3=TXT})
-                    twE(ind, 0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out,
-                        {Size=UDim2.new(0,3,0,22)})
-                    switchPage(t.name)
-                end)
-            end)
-            if not ok then warn("[nyx ui] tab "..t.name..": "..tostring(err)) end
-        end
+        btn.MouseEnter:Connect(function()
+            if currentPage ~= page then
+                tw(btn, 0.15, {BackgroundTransparency=0, BackgroundColor3=BG3})
+                tw(icoL, 0.15, {TextColor3=TXT, Position=UDim2.new(0,12,0,0)})
+                tw(lblL, 0.15, {TextColor3=TXT})
+            end
+        end)
+        btn.MouseLeave:Connect(function()
+            if currentPage ~= page then
+                tw(btn, 0.15, {BackgroundTransparency=1})
+                tw(icoL, 0.15, {TextColor3=MUT, Position=UDim2.new(0,10,0,0)})
+                tw(lblL, 0.15, {TextColor3=MUT})
+            end
+        end)
+        btn.MouseButton1Click:Connect(function()
+            for _, tb in pairs(tabBtns) do
+                tw(tb.btn, 0.15, {BackgroundTransparency=1})
+                tw(tb.ico, 0.15, {TextColor3=MUT, Position=UDim2.new(0,10,0,0)})
+                tw(tb.lbl, 0.15, {TextColor3=MUT})
+                tw(tb.ind, 0.2, {Size=UDim2.new(0,3,0,0)})
+            end
+            tw(btn, 0.2, {BackgroundTransparency=0, BackgroundColor3=BG3})
+            tw(icoL, 0.2, {TextColor3=ACC, Position=UDim2.new(0,12,0,0)})
+            tw(lblL, 0.2, {TextColor3=TXT})
+            twE(ind, 0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out,
+                {Size=UDim2.new(0,3,0,22)})
+            switchPage(t.name)
+        end)
     end
 
+    -- widget builders
     local order = 0
     local function ord() order = order + 1; return order end
 
@@ -1727,193 +1759,204 @@ local function buildUI()
     end
 
     local function section(page, text)
-        pcall(function()
-            local f = Instance.new("Frame")
-            f.Size = UDim2.new(1,0,0,30); f.BackgroundTransparency = 1
-            f.LayoutOrder = ord(); f.ZIndex = 11; f.Parent = page
+        local f = Instance.new("Frame")
+        f.Size = UDim2.new(1,0,0,30); f.BackgroundTransparency = 1
+        f.LayoutOrder = ord(); f.ZIndex = 11; f.Parent = page
 
-            local ico = Instance.new("Frame")
-            ico.Size = UDim2.new(0,3,0,14); ico.Position = UDim2.new(0,0,0.5,-7)
-            ico.BackgroundColor3 = ACC; ico.BorderSizePixel = 0
-            ico.ZIndex = 12; ico.Parent = f
+        local ico = Instance.new("Frame")
+        ico.Size = UDim2.new(0,3,0,14); ico.Position = UDim2.new(0,0,0.5,-7)
+        ico.BackgroundColor3 = ACC; ico.BorderSizePixel = 0
+        ico.ZIndex = 12; ico.Parent = f
+        local ic = Instance.new("UICorner"); ic.CornerRadius = UDim.new(1,0); ic.Parent = ico
 
-            local lbl = Instance.new("TextLabel")
-            lbl.Size = UDim2.new(1,-12,1,0); lbl.Position = UDim2.new(0,12,0,0)
-            lbl.BackgroundTransparency = 1; lbl.Text = tostring(text):upper()
-            lbl.TextColor3 = TXT; lbl.Font = FONTB; lbl.TextSize = 10
-            lbl.TextXAlignment = Enum.TextXAlignment.Left
-            lbl.ZIndex = 12; lbl.Parent = f
-        end)
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1,-12,1,0); lbl.Position = UDim2.new(0,12,0,0)
+        lbl.BackgroundTransparency = 1; lbl.Text = tostring(text):upper()
+        lbl.TextColor3 = TXT; lbl.Font = FONTB; lbl.TextSize = 10
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.ZIndex = 12; lbl.Parent = f
+
+        local line = Instance.new("Frame")
+        line.Size = UDim2.new(0, 0, 0, 1); line.Position = UDim2.new(0, 12, 1, -2)
+        line.BackgroundColor3 = ACC; line.BackgroundTransparency = 0.3
+        line.BorderSizePixel = 0; line.ZIndex = 12; line.Parent = f
+        task.delay(0.05, function() tw(line, 0.5, {Size = UDim2.new(1, -12, 0, 1)}) end)
     end
 
     local function toggle(page, text, tbl, key, onChange, tip)
-        pcall(function()
-            local f = Instance.new("Frame")
-            f.Size = UDim2.new(1,0,0,36)
-            f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.15
-            f.BorderSizePixel = 0; f.LayoutOrder = ord()
-            f.ZIndex = 11; f.ClipsDescendants = true; f.Parent = page
-            local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0,7); fc.Parent = f
+        local f = Instance.new("Frame")
+        f.Size = UDim2.new(1,0,0,36)
+        f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.15
+        f.BorderSizePixel = 0; f.LayoutOrder = ord()
+        f.ZIndex = 11; f.ClipsDescendants = true; f.Parent = page
+        local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0,7); fc.Parent = f
 
-            local lbl = Instance.new("TextLabel")
-            lbl.Size = UDim2.new(1,-58,1,0); lbl.Position = UDim2.new(0,14,0,0)
-            lbl.BackgroundTransparency = 1; lbl.Text = text
-            lbl.TextColor3 = TXT; lbl.Font = FONT; lbl.TextSize = 12
-            lbl.TextXAlignment = Enum.TextXAlignment.Left
-            lbl.ZIndex = 12; lbl.Parent = f
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1,-58,1,0); lbl.Position = UDim2.new(0,14,0,0)
+        lbl.BackgroundTransparency = 1; lbl.Text = text
+        lbl.TextColor3 = TXT; lbl.Font = FONT; lbl.TextSize = 12
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.ZIndex = 12; lbl.Parent = f
 
-            local sw = Instance.new("Frame")
-            sw.Size = UDim2.new(0,40,0,22); sw.Position = UDim2.new(1,-54,0.5,-11)
-            sw.BackgroundColor3 = tbl[key] and ACC or Color3.fromRGB(50,50,62)
-            sw.BorderSizePixel = 0; sw.ZIndex = 12; sw.Parent = f
-            local sc = Instance.new("UICorner"); sc.CornerRadius = UDim.new(1,0); sc.Parent = sw
+        local sw = Instance.new("Frame")
+        sw.Size = UDim2.new(0,40,0,22); sw.Position = UDim2.new(1,-54,0.5,-11)
+        sw.BackgroundColor3 = tbl[key] and ACC or Color3.fromRGB(50,50,62)
+        sw.BorderSizePixel = 0; sw.ZIndex = 12; sw.Parent = f
+        local sc = Instance.new("UICorner"); sc.CornerRadius = UDim.new(1,0); sc.Parent = sw
 
-            local knob = Instance.new("Frame")
-            knob.Size = UDim2.new(0,18,0,18)
-            knob.Position = UDim2.new(0, tbl[key] and 20 or 2, 0.5, -9)
-            knob.BackgroundColor3 = Color3.fromRGB(245,245,252)
-            knob.BorderSizePixel = 0; knob.ZIndex = 13; knob.Parent = sw
-            local kc = Instance.new("UICorner"); kc.CornerRadius = UDim.new(1,0); kc.Parent = knob
+        local knob = Instance.new("Frame")
+        knob.Size = UDim2.new(0,18,0,18)
+        knob.Position = UDim2.new(0, tbl[key] and 20 or 2, 0.5, -9)
+        knob.BackgroundColor3 = Color3.fromRGB(245,245,252)
+        knob.BorderSizePixel = 0; knob.ZIndex = 13; knob.Parent = sw
+        local kc = Instance.new("UICorner"); kc.CornerRadius = UDim.new(1,0); kc.Parent = knob
 
-            local btn = Instance.new("TextButton")
-            btn.Size = UDim2.new(1,0,1,0); btn.BackgroundTransparency = 1
-            btn.Text = ""; btn.AutoButtonColor = false
-            btn.ZIndex = 14; btn.Parent = f
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1,0,1,0); btn.BackgroundTransparency = 1
+        btn.Text = ""; btn.AutoButtonColor = false
+        btn.ZIndex = 14; btn.Parent = f
 
-            btn.MouseButton1Click:Connect(function()
-                pcall(function()
-                    tbl[key] = not tbl[key]
-                    local on = tbl[key]
-                    twE(sw, 0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out,
-                        {BackgroundColor3 = on and ACC or Color3.fromRGB(50,50,62)})
-                    twE(knob, 0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out,
-                        {Position = UDim2.new(0, on and 20 or 2, 0.5, -9)})
-                    if onChange then onChange(on) end
-                end)
-            end)
-            register(f, text, page)
+        btn.MouseEnter:Connect(function() tw(f, 0.14, {BackgroundTransparency=0, BackgroundColor3=BG4}) end)
+        btn.MouseLeave:Connect(function() tw(f, 0.14, {BackgroundTransparency=0.15, BackgroundColor3=BG3}) end)
+        btn.MouseButton1Click:Connect(function()
+            tbl[key] = not tbl[key]
+            local on = tbl[key]
+            twE(sw, 0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out,
+                {BackgroundColor3 = on and ACC or Color3.fromRGB(50,50,62)})
+            twE(knob, 0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out,
+                {Position = UDim2.new(0, on and 20 or 2, 0.5, -9)})
+            if onChange then pcall(onChange, on) end
         end)
+        register(f, text, page)
     end
 
     local function slider(page, text, tbl, key, min, max, dec, scale, tip)
-        pcall(function()
-            local v = tbl[key]; if scale then v = v * scale end
-            local pct0 = math.clamp((v - min) / (max - min), 0, 1)
-            local f = Instance.new("Frame")
-            f.Size = UDim2.new(1,0,0,50)
-            f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.15
-            f.BorderSizePixel = 0; f.LayoutOrder = ord()
-            f.ZIndex = 11; f.ClipsDescendants = true; f.Parent = page
-            local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0,7); fc.Parent = f
+        local v = tbl[key]; if scale then v = v * scale end
+        local pct0 = math.clamp((v - min) / (max - min), 0, 1)
+        local f = Instance.new("Frame")
+        f.Size = UDim2.new(1,0,0,50)
+        f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.15
+        f.BorderSizePixel = 0; f.LayoutOrder = ord()
+        f.ZIndex = 11; f.ClipsDescendants = true; f.Parent = page
+        local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0,7); fc.Parent = f
 
-            local lbl = Instance.new("TextLabel")
-            lbl.Size = UDim2.new(1,-80,0,16); lbl.Position = UDim2.new(0,14,0,6)
-            lbl.BackgroundTransparency = 1; lbl.Text = text
-            lbl.TextColor3 = TXT; lbl.Font = FONT; lbl.TextSize = 12
-            lbl.TextXAlignment = Enum.TextXAlignment.Left
-            lbl.ZIndex = 12; lbl.Parent = f
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1,-80,0,16); lbl.Position = UDim2.new(0,14,0,6)
+        lbl.BackgroundTransparency = 1; lbl.Text = text
+        lbl.TextColor3 = TXT; lbl.Font = FONT; lbl.TextSize = 12
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.ZIndex = 12; lbl.Parent = f
 
-            local valL = Instance.new("TextLabel")
-            valL.Size = UDim2.new(0,70,0,18); valL.Position = UDim2.new(1,-80,0,5)
-            valL.BackgroundColor3 = BG4; valL.BorderSizePixel = 0
-            valL.Text = dec and dec > 0 and string.format("%."..dec.."f", v) or tostring(math.floor(v))
-            valL.TextColor3 = ACC; valL.Font = FONT; valL.TextSize = 11
-            valL.ZIndex = 12; valL.Parent = f
-            local vc = Instance.new("UICorner"); vc.CornerRadius = UDim.new(0,4); vc.Parent = valL
+        local valL = Instance.new("TextLabel")
+        valL.Size = UDim2.new(0,70,0,18); valL.Position = UDim2.new(1,-80,0,5)
+        valL.BackgroundColor3 = BG4; valL.BorderSizePixel = 0
+        valL.Text = dec and dec > 0 and string.format("%."..dec.."f", v) or tostring(math.floor(v))
+        valL.TextColor3 = ACC; valL.Font = FONT; valL.TextSize = 11
+        valL.ZIndex = 12; valL.Parent = f
+        local vc = Instance.new("UICorner"); vc.CornerRadius = UDim.new(0,4); vc.Parent = valL
 
-            local bar = Instance.new("Frame")
-            bar.Size = UDim2.new(1,-28,0,6); bar.Position = UDim2.new(0,14,0,32)
-            bar.BackgroundColor3 = Color3.fromRGB(42,42,55)
-            bar.BorderSizePixel = 0; bar.ZIndex = 12; bar.Parent = f
-            local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(1,0); bc.Parent = bar
+        local bar = Instance.new("Frame")
+        bar.Size = UDim2.new(1,-28,0,6); bar.Position = UDim2.new(0,14,0,32)
+        bar.BackgroundColor3 = Color3.fromRGB(42,42,55)
+        bar.BorderSizePixel = 0; bar.ZIndex = 12; bar.Parent = f
+        local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(1,0); bc.Parent = bar
 
-            local fill = Instance.new("Frame")
-            fill.Size = UDim2.new(pct0,0,1,0)
-            fill.BackgroundColor3 = ACC; fill.BorderSizePixel = 0
-            fill.ZIndex = 13; fill.Parent = bar
-            local ffc = Instance.new("UICorner"); ffc.CornerRadius = UDim.new(1,0); ffc.Parent = fill
+        local fill = Instance.new("Frame")
+        fill.Size = UDim2.new(pct0,0,1,0)
+        fill.BackgroundColor3 = ACC; fill.BorderSizePixel = 0
+        fill.ZIndex = 13; fill.Parent = bar
+        local ffc = Instance.new("UICorner"); ffc.CornerRadius = UDim.new(1,0); ffc.Parent = fill
 
-            local knob = Instance.new("Frame")
-            knob.Size = UDim2.new(0,14,0,14)
-            knob.Position = UDim2.new(pct0,-7,0.5,-7)
-            knob.BackgroundColor3 = Color3.fromRGB(250,250,255)
-            knob.BorderSizePixel = 0; knob.ZIndex = 14; knob.Parent = bar
-            local kc = Instance.new("UICorner"); kc.CornerRadius = UDim.new(1,0); kc.Parent = knob
+        local knob = Instance.new("Frame")
+        knob.Size = UDim2.new(0,14,0,14)
+        knob.Position = UDim2.new(pct0,-7,0.5,-7)
+        knob.BackgroundColor3 = Color3.fromRGB(250,250,255)
+        knob.BorderSizePixel = 0; knob.ZIndex = 14; knob.Parent = bar
+        local kc = Instance.new("UICorner"); kc.CornerRadius = UDim.new(1,0); kc.Parent = knob
 
-            local dragging = false
-            bar.InputBegan:Connect(function(i)
+        local dragging = false
+        bar.InputBegan:Connect(function(i)
+            if i.UserInputType == Enum.UserInputType.MouseButton1
+            or i.UserInputType == Enum.UserInputType.Touch then
+                dragging = true
+                twE(knob, 0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {
+                    Size = UDim2.new(0, 18, 0, 18),
+                    Position = UDim2.new(knob.Position.X.Scale, -9, 0.5, -9),
+                })
+            end
+        end)
+        UIS.InputEnded:Connect(function(i)
+            if dragging then
                 if i.UserInputType == Enum.UserInputType.MouseButton1
                 or i.UserInputType == Enum.UserInputType.Touch then
-                    dragging = true
+                    dragging = false
+                    twE(knob, 0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, {
+                        Size = UDim2.new(0, 14, 0, 14),
+                        Position = UDim2.new(knob.Position.X.Scale, -7, 0.5, -7),
+                    })
                 end
-            end)
-            UIS.InputEnded:Connect(function(i)
-                if dragging then
-                    if i.UserInputType == Enum.UserInputType.MouseButton1
-                    or i.UserInputType == Enum.UserInputType.Touch then
-                        dragging = false
-                    end
-                end
-            end)
-            UIS.InputChanged:Connect(function(i)
-                if not dragging then return end
-                if i.UserInputType == Enum.UserInputType.MouseMovement
-                or i.UserInputType == Enum.UserInputType.Touch then
-                    local mx = i.Position.X - bar.AbsolutePosition.X
-                    local pct = math.clamp(mx / bar.AbsoluteSize.X, 0, 1)
-                    local nv = min + pct * (max - min)
-                    if dec and dec > 0 then
-                        local m = 10^dec; nv = math.floor(nv*m + 0.5)/m
-                    else nv = math.floor(nv + 0.5) end
-                    tbl[key] = scale and (nv / scale) or nv
-                    valL.Text = dec and dec > 0 and string.format("%."..dec.."f", nv) or tostring(nv)
-                    fill.Size = UDim2.new(pct,0,1,0)
-                    knob.Position = UDim2.new(pct,-7,0.5,-7)
-                end
-            end)
-            register(f, text, page)
+            end
         end)
+        UIS.InputChanged:Connect(function(i)
+            if not dragging then return end
+            if i.UserInputType == Enum.UserInputType.MouseMovement
+            or i.UserInputType == Enum.UserInputType.Touch then
+                local mx = i.Position.X - bar.AbsolutePosition.X
+                local pct = math.clamp(mx / bar.AbsoluteSize.X, 0, 1)
+                local nv = min + pct * (max - min)
+                if dec and dec > 0 then
+                    local m = 10^dec; nv = math.floor(nv*m + 0.5)/m
+                else nv = math.floor(nv + 0.5) end
+                tbl[key] = scale and (nv / scale) or nv
+                valL.Text = dec and dec > 0 and string.format("%."..dec.."f", nv) or tostring(nv)
+                fill.Size = UDim2.new(pct,0,1,0)
+                knob.Position = UDim2.new(pct,-9,0.5,-9)
+            end
+        end)
+        f.MouseEnter:Connect(function() tw(f, 0.14, {BackgroundTransparency=0, BackgroundColor3=BG4}) end)
+        f.MouseLeave:Connect(function() tw(f, 0.14, {BackgroundTransparency=0.15, BackgroundColor3=BG3}) end)
+        register(f, text, page)
     end
 
     local function cycle(page, text, tbl, key, opts, tip)
-        pcall(function()
-            local f = Instance.new("Frame")
-            f.Size = UDim2.new(1,0,0,36)
-            f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.15
-            f.BorderSizePixel = 0; f.LayoutOrder = ord()
-            f.ZIndex = 11; f.Parent = page
-            local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0,7); fc.Parent = f
+        local f = Instance.new("Frame")
+        f.Size = UDim2.new(1,0,0,36)
+        f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.15
+        f.BorderSizePixel = 0; f.LayoutOrder = ord()
+        f.ZIndex = 11; f.Parent = page
+        local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0,7); fc.Parent = f
 
-            local lbl = Instance.new("TextLabel")
-            lbl.Size = UDim2.new(1,-110,1,0); lbl.Position = UDim2.new(0,14,0,0)
-            lbl.BackgroundTransparency = 1; lbl.Text = text
-            lbl.TextColor3 = TXT; lbl.Font = FONT; lbl.TextSize = 12
-            lbl.TextXAlignment = Enum.TextXAlignment.Left
-            lbl.ZIndex = 12; lbl.Parent = f
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1,-110,1,0); lbl.Position = UDim2.new(0,14,0,0)
+        lbl.BackgroundTransparency = 1; lbl.Text = text
+        lbl.TextColor3 = TXT; lbl.Font = FONT; lbl.TextSize = 12
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.ZIndex = 12; lbl.Parent = f
 
-            local valL = Instance.new("TextLabel")
-            valL.Size = UDim2.new(0,92,0,24); valL.Position = UDim2.new(1,-104,0.5,-12)
-            valL.BackgroundColor3 = BG4; valL.BorderSizePixel = 0
-            valL.Text = tostring(tbl[key]); valL.TextColor3 = ACC
-            valL.Font = FONT; valL.TextSize = 11
-            valL.ZIndex = 12; valL.Parent = f
-            local vbc = Instance.new("UICorner"); vbc.CornerRadius = UDim.new(0,5); vbc.Parent = valL
+        local valL = Instance.new("TextLabel")
+        valL.Size = UDim2.new(0,92,0,24); valL.Position = UDim2.new(1,-104,0.5,-12)
+        valL.BackgroundColor3 = BG4; valL.BorderSizePixel = 0
+        valL.Text = tostring(tbl[key]); valL.TextColor3 = ACC
+        valL.Font = FONT; valL.TextSize = 11
+        valL.ZIndex = 12; valL.Parent = f
+        local vbc = Instance.new("UICorner"); vbc.CornerRadius = UDim.new(0,5); vbc.Parent = valL
 
-            local btn = Instance.new("TextButton")
-            btn.Size = UDim2.new(1,0,1,0); btn.BackgroundTransparency = 1
-            btn.Text = ""; btn.AutoButtonColor = false
-            btn.ZIndex = 14; btn.Parent = f
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1,0,1,0); btn.BackgroundTransparency = 1
+        btn.Text = ""; btn.AutoButtonColor = false
+        btn.ZIndex = 14; btn.Parent = f
 
-            btn.MouseButton1Click:Connect(function()
-                pcall(function()
-                    local cur = tbl[key]; local idx = 1
-                    for i, v in ipairs(opts) do if v == cur then idx = i; break end end
-                    idx = (idx % #opts) + 1
-                    tbl[key] = opts[idx]; valL.Text = tostring(opts[idx])
-                end)
-            end)
-            register(f, text, page)
+        btn.MouseEnter:Connect(function() tw(f, 0.14, {BackgroundTransparency=0, BackgroundColor3=BG4}) end)
+        btn.MouseLeave:Connect(function() tw(f, 0.14, {BackgroundTransparency=0.15, BackgroundColor3=BG3}) end)
+        btn.MouseButton1Click:Connect(function()
+            local cur = tbl[key]; local idx = 1
+            for i, v in ipairs(opts) do if v == cur then idx = i; break end end
+            idx = (idx % #opts) + 1
+            tbl[key] = opts[idx]; valL.Text = tostring(opts[idx])
+            twE(valL, 0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {TextTransparency = 1})
+            task.delay(0.1, function() tw(valL, 0.15, {TextTransparency = 0}) end)
         end)
+        register(f, text, page)
     end
 
     local modalGui
@@ -1958,6 +2001,18 @@ local function buildUI()
             bigTxt.Font = FONTB; bigTxt.TextSize = 20
             bigTxt.ZIndex = 903; bigTxt.Parent = bigBox
 
+            -- pulse
+            task.spawn(function()
+                local t0 = 0
+                while modalGui and modalGui.Parent do
+                    t0 = t0 + 0.08
+                    pcall(function()
+                        bigTxt.TextColor3 = ACC:Lerp(Color3.new(1,1,1), 0.5 + 0.5 * math.sin(t0))
+                    end)
+                    task.wait(0.05)
+                end
+            end)
+
             kp.active = true; kp.tbl = tbl; kp.key = key; kp.btn = btn
             kp.close = function()
                 if modalGui then modalGui:Destroy(); modalGui = nil end
@@ -1971,117 +2026,121 @@ local function buildUI()
     end
 
     local function keybind(page, text, tbl, key, tip)
-        pcall(function()
-            local f = Instance.new("Frame")
-            f.Size = UDim2.new(1,0,0,36)
-            f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.15
-            f.BorderSizePixel = 0; f.LayoutOrder = ord()
-            f.ZIndex = 11; f.Parent = page
-            local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0,7); fc.Parent = f
+        local f = Instance.new("Frame")
+        f.Size = UDim2.new(1,0,0,36)
+        f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.15
+        f.BorderSizePixel = 0; f.LayoutOrder = ord()
+        f.ZIndex = 11; f.Parent = page
+        local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0,7); fc.Parent = f
 
-            local lbl = Instance.new("TextLabel")
-            lbl.Size = UDim2.new(1,-110,1,0); lbl.Position = UDim2.new(0,14,0,0)
-            lbl.BackgroundTransparency = 1; lbl.Text = text
-            lbl.TextColor3 = TXT; lbl.Font = FONT; lbl.TextSize = 12
-            lbl.TextXAlignment = Enum.TextXAlignment.Left
-            lbl.ZIndex = 12; lbl.Parent = f
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1,-110,1,0); lbl.Position = UDim2.new(0,14,0,0)
+        lbl.BackgroundTransparency = 1; lbl.Text = text
+        lbl.TextColor3 = TXT; lbl.Font = FONT; lbl.TextSize = 12
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.ZIndex = 12; lbl.Parent = f
 
-            local btn = Instance.new("TextButton")
-            btn.Size = UDim2.new(0,92,0,24)
-            btn.Position = UDim2.new(1,-104,0.5,-12)
-            btn.BackgroundColor3 = BG4; btn.BorderSizePixel = 0
-            btn.Text = tbl[key].Name; btn.TextColor3 = ACC
-            btn.Font = FONT; btn.TextSize = 11
-            btn.AutoButtonColor = false; btn.ZIndex = 12; btn.Parent = f
-            local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0,5); bc.Parent = btn
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(0,92,0,24)
+        btn.Position = UDim2.new(1,-104,0.5,-12)
+        btn.BackgroundColor3 = BG4; btn.BorderSizePixel = 0
+        btn.Text = tbl[key].Name; btn.TextColor3 = ACC
+        btn.Font = FONT; btn.TextSize = 11
+        btn.AutoButtonColor = false; btn.ZIndex = 12; btn.Parent = f
+        local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0,5); bc.Parent = btn
 
-            btn.MouseButton1Click:Connect(function()
-                pcall(function() openKeybindModal(text, tbl, key, btn) end)
-            end)
-            register(f, text, page)
+        btn.MouseEnter:Connect(function()
+            tw(btn, 0.14, {BackgroundColor3 = ACC, TextColor3 = TXT})
+            tw(f, 0.14, {BackgroundTransparency = 0, BackgroundColor3 = BG4})
         end)
+        btn.MouseLeave:Connect(function()
+            tw(btn, 0.14, {BackgroundColor3 = BG4, TextColor3 = ACC})
+            tw(f, 0.14, {BackgroundTransparency = 0.15, BackgroundColor3 = BG3})
+        end)
+        btn.MouseButton1Click:Connect(function()
+            pcall(function() openKeybindModal(text, tbl, key, btn) end)
+        end)
+        register(f, text, page)
     end
 
     local function colorPicker(page, text, tbl, key)
-        pcall(function()
-            local f = Instance.new("Frame")
-            f.Size = UDim2.new(1,0,0,36)
-            f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.15
-            f.BorderSizePixel = 0; f.LayoutOrder = ord()
-            f.ZIndex = 11; f.Parent = page
-            local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0,7); fc.Parent = f
+        local f = Instance.new("Frame")
+        f.Size = UDim2.new(1,0,0,36)
+        f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.15
+        f.BorderSizePixel = 0; f.LayoutOrder = ord()
+        f.ZIndex = 11; f.Parent = page
+        local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0,7); fc.Parent = f
 
-            local lbl = Instance.new("TextLabel")
-            lbl.Size = UDim2.new(1,-110,1,0); lbl.Position = UDim2.new(0,14,0,0)
-            lbl.BackgroundTransparency = 1; lbl.Text = text
-            lbl.TextColor3 = TXT; lbl.Font = FONT; lbl.TextSize = 12
-            lbl.TextXAlignment = Enum.TextXAlignment.Left
-            lbl.ZIndex = 12; lbl.Parent = f
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1,-110,1,0); lbl.Position = UDim2.new(0,14,0,0)
+        lbl.BackgroundTransparency = 1; lbl.Text = text
+        lbl.TextColor3 = TXT; lbl.Font = FONT; lbl.TextSize = 12
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.ZIndex = 12; lbl.Parent = f
 
-            local swatch = Instance.new("Frame")
-            swatch.Size = UDim2.new(0,60,0,22)
-            swatch.Position = UDim2.new(1,-70,0.5,-11)
-            swatch.BackgroundColor3 = tbl[key]; swatch.BorderSizePixel = 0
-            swatch.ZIndex = 12; swatch.Parent = f
-            local swc = Instance.new("UICorner"); swc.CornerRadius = UDim.new(0,5); swc.Parent = swatch
+        local swatch = Instance.new("Frame")
+        swatch.Size = UDim2.new(0,60,0,22)
+        swatch.Position = UDim2.new(1,-70,0.5,-11)
+        swatch.BackgroundColor3 = tbl[key]; swatch.BorderSizePixel = 0
+        swatch.ZIndex = 12; swatch.Parent = f
+        local swc = Instance.new("UICorner"); swc.CornerRadius = UDim.new(0,5); swc.Parent = swatch
 
-            local presets = {
-                Color3.fromRGB(255,60,60), Color3.fromRGB(60,255,60),
-                Color3.fromRGB(60,120,255), Color3.fromRGB(255,255,60),
-                Color3.fromRGB(255,60,255), Color3.fromRGB(60,255,255),
-                Color3.fromRGB(255,140,40), Color3.fromRGB(255,255,255),
-            }
-            local presetGui
-            local btn = Instance.new("TextButton")
-            btn.Size = UDim2.new(1,0,1,0); btn.BackgroundTransparency = 1
-            btn.Text = ""; btn.AutoButtonColor = false
-            btn.ZIndex = 14; btn.Parent = f
+        local presets = {
+            Color3.fromRGB(255,60,60), Color3.fromRGB(60,255,60),
+            Color3.fromRGB(60,120,255), Color3.fromRGB(255,255,60),
+            Color3.fromRGB(255,60,255), Color3.fromRGB(60,255,255),
+            Color3.fromRGB(255,140,40), Color3.fromRGB(255,255,255),
+        }
+        local presetGui
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1,0,1,0); btn.BackgroundTransparency = 1
+        btn.Text = ""; btn.AutoButtonColor = false
+        btn.ZIndex = 14; btn.Parent = f
 
-            btn.MouseButton1Click:Connect(function()
-                pcall(function()
-                    if presetGui then presetGui:Destroy(); presetGui = nil; return end
-                    presetGui = Instance.new("Frame")
-                    presetGui.Size = UDim2.new(0,160,0,68)
-                    presetGui.Position = UDim2.new(1,-166,0,0)
-                    presetGui.BackgroundColor3 = BG4; presetGui.BorderSizePixel = 0
-                    presetGui.ZIndex = 400; presetGui.Parent = f
-                    local pgc = Instance.new("UICorner"); pgc.CornerRadius = UDim.new(0,7); pgc.Parent = presetGui
-                    local grid = Instance.new("UIGridLayout")
-                    grid.CellSize = UDim2.new(0,32,0,32)
-                    grid.CellPadding = UDim2.new(0,6,0,6)
-                    grid.Padding = UDim.new(0,6)
-                    grid.Parent = presetGui
-                    for i, col in ipairs(presets) do
-                        local s = Instance.new("TextButton")
-                        s.BackgroundColor3 = col; s.BorderSizePixel = 0
-                        s.Text = ""; s.AutoButtonColor = false
-                        s.LayoutOrder = i; s.ZIndex = 401; s.Parent = presetGui
-                        local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0,5); c.Parent = s
-                        s.MouseButton1Click:Connect(function()
-                            tbl[key] = col; swatch.BackgroundColor3 = col
-                            if presetGui then presetGui:Destroy(); presetGui = nil end
-                        end)
-                    end
-                end)
+        btn.MouseButton1Click:Connect(function()
+            pcall(function()
+                if presetGui then presetGui:Destroy(); presetGui = nil; return end
+                presetGui = Instance.new("Frame")
+                presetGui.Size = UDim2.new(0,160,0,68)
+                presetGui.Position = UDim2.new(1,-166,0,0)
+                presetGui.BackgroundColor3 = BG4; presetGui.BorderSizePixel = 0
+                presetGui.ZIndex = 400; presetGui.Parent = f
+                local pgc = Instance.new("UICorner"); pgc.CornerRadius = UDim.new(0,7); pgc.Parent = presetGui
+                local grid = Instance.new("UIGridLayout")
+                grid.CellSize = UDim2.new(0,32,0,32)
+                grid.CellPadding = UDim2.new(0,6,0,6)
+                grid.Padding = UDim.new(0,6)
+                grid.Parent = presetGui
+                for i, col in ipairs(presets) do
+                    local s = Instance.new("TextButton")
+                    s.BackgroundColor3 = col; s.BorderSizePixel = 0
+                    s.Text = ""; s.AutoButtonColor = false
+                    s.LayoutOrder = i; s.ZIndex = 401; s.Parent = presetGui
+                    local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0,5); c.Parent = s
+                    s.MouseButton1Click:Connect(function()
+                        tbl[key] = col; swatch.BackgroundColor3 = col
+                        if presetGui then presetGui:Destroy(); presetGui = nil end
+                    end)
+                end
             end)
-            register(f, text, page)
         end)
+        f.MouseEnter:Connect(function() tw(f, 0.14, {BackgroundTransparency=0, BackgroundColor3=BG4}) end)
+        f.MouseLeave:Connect(function() tw(f, 0.14, {BackgroundTransparency=0.15, BackgroundColor3=BG3}) end)
+        register(f, text, page)
     end
 
     local function bigBtn(page, text, col, cb)
-        pcall(function()
-            local b = Instance.new("TextButton")
-            b.Size = UDim2.new(1, 0, 0, 36)
-            b.BackgroundColor3 = col; b.BorderSizePixel = 0
-            b.Text = text; b.TextColor3 = TXT
-            b.Font = FONT; b.TextSize = 12
-            b.AutoButtonColor = false
-            b.LayoutOrder = ord(); b.ZIndex = 11; b.Parent = page
-            local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 7); c.Parent = b
-            b.MouseEnter:Connect(function() tw(b, 0.14, {BackgroundColor3 = col:Lerp(Color3.new(1,1,1), 0.15)}) end)
-            b.MouseLeave:Connect(function() tw(b, 0.14, {BackgroundColor3 = col}) end)
-            b.MouseButton1Click:Connect(function() pcall(cb) end)
-        end)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(1, 0, 0, 36)
+        b.BackgroundColor3 = col; b.BorderSizePixel = 0
+        b.Text = text; b.TextColor3 = TXT
+        b.Font = FONT; b.TextSize = 12
+        b.AutoButtonColor = false
+        b.LayoutOrder = ord(); b.ZIndex = 11; b.Parent = page
+        local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 7); c.Parent = b
+        b.MouseEnter:Connect(function() tw(b, 0.14, {BackgroundColor3 = col:Lerp(Color3.new(1,1,1), 0.15)}) end)
+        b.MouseLeave:Connect(function() tw(b, 0.14, {BackgroundColor3 = col}) end)
+        b.MouseButton1Click:Connect(function() pcall(cb) end)
     end
 
     -- ══════════════════════════════════════════════════════════
@@ -2232,7 +2291,7 @@ local function buildUI()
             toggle(p, "anti-kick", CFG.utility, "anti_kick")
             toggle(p, "killbrick remover", CFG.utility, "killbrick_remover")
             toggle(p, "no fall damage", CFG.utility, "no_fall_damage")
-            toggle(p, "god mode (local)", CFG.utility, "god_mode")
+            toggle(p, "god mode", CFG.utility, "god_mode")
             section(p, "teleport")
             toggle(p, "click tp", CFG.utility, "click_tp")
             keybind(p, "click tp key", CFG.utility, "click_tp_key")
@@ -2271,12 +2330,12 @@ local function buildUI()
                     end
                     return out
                 end
-                writefile("nyx_v34.json", HttpService:JSONEncode(ser(CFG)))
+                writefile("nyx_v35.json", HttpService:JSONEncode(ser(CFG)))
                 notif("config", "saved", GRN)
             end)
             bigBtn(p, "load config", Color3.fromRGB(40, 65, 100), function()
                 if not readfile then notif("config", "no readfile", RED); return end
-                local data = HttpService:JSONDecode(readfile("nyx_v34.json"))
+                local data = HttpService:JSONDecode(readfile("nyx_v35.json"))
                 local function apply(t, s)
                     for k, v in pairs(s) do
                         if type(v) == "table" then
@@ -2343,7 +2402,7 @@ local function buildUI()
             local ttl = Instance.new("TextLabel")
             ttl.Size = UDim2.new(1, -20, 0, 22); ttl.Position = UDim2.new(0, 12, 0, 8)
             ttl.BackgroundTransparency = 1
-            ttl.Text = "nyx cheat v3.4"
+            ttl.Text = "nyx cheat v3.5"
             ttl.TextColor3 = ACC; ttl.Font = FONTB; ttl.TextSize = 15
             ttl.TextXAlignment = Enum.TextXAlignment.Left; ttl.Parent = card
             local auth = Instance.new("TextLabel")
@@ -2369,22 +2428,22 @@ local function buildUI()
     end
 
     if searchBox then
-        pcall(function()
-            searchBox:GetPropertyChangedSignal("Text"):Connect(function()
-                local q = searchBox.Text:lower()
-                for _, w in ipairs(allWidgets) do
-                    if q == "" then w.frame.Visible = true
-                    else w.frame.Visible = w.label:find(q, 1, true) ~= nil end
-                end
-            end)
+        searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+            local q = searchBox.Text:lower()
+            for _, w in ipairs(allWidgets) do
+                if q == "" then w.frame.Visible = true
+                else w.frame.Visible = w.label:find(q, 1, true) ~= nil end
+            end
         end)
     end
 
+    -- watermark (positioned below topbar)
     pcall(function()
         local wm = Instance.new("TextLabel")
-        wm.Size = UDim2.new(0,340,0,22); wm.Position = UDim2.new(0,16,0,12)
+        wm.Name = "watermark"
+        wm.Size = UDim2.new(0,340,0,22); wm.Position = UDim2.new(0,16,0,60)
         wm.BackgroundTransparency = 1
-        wm.Text = "nyx cheat v3.4  ·  "..tostring(LP.DisplayName).."  ·  "..LP.Name
+        wm.Text = "nyx cheat v3.5  ·  "..tostring(LP.DisplayName).."  ·  "..LP.Name
         wm.TextColor3 = ACC; wm.Font = FONT; wm.TextSize = 12
         wm.TextXAlignment = Enum.TextXAlignment.Left
         wm.ZIndex = 500; wm.Parent = gui
@@ -2423,22 +2482,24 @@ local function buildUI()
         tb.btn.BackgroundTransparency = 0
         tb.btn.BackgroundColor3 = BG3
         tb.ico.TextColor3 = ACC
+        tb.ico.Position = UDim2.new(0,12,0,0)
         tb.lbl.TextColor3 = TXT
         tb.ind.Size = UDim2.new(0,3,0,22)
         switchPage("main")
     end
 
+    -- entrance animation
     main.Size = UDim2.new(0,0,0,0)
     main.Position = UDim2.new(0.5,0,0.5,0)
     task.delay(0.05, function()
-        twE(main, 0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {
+        twE(main, 0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {
             Size = FULL_SIZE, Position = FULL_POS,
         })
     end)
 end
 
 buildUI()
-notif("nyx v3.4", "loaded - toggle: "..CFG.ui.toggle_key.Name, CFG.ui.accent)
-print("[nyx v3.4] loaded")
+notif("nyx v3.5", "loaded - toggle: "..CFG.ui.toggle_key.Name, CFG.ui.accent)
+print("[nyx v3.5] loaded")
 print("  author: nminhnhat010")
 print("  github: github.com/nminhnhat010-glitch")
