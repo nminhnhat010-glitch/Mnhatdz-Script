@@ -1,5 +1,5 @@
 -- ══════════════════════════════════════════════════════════════
---  Mnhat Hub v3.9  ·  universal roblox cheat suite
+--  Mnhat Hub v4.0  ·  universal roblox cheat suite
 --  author: Nguyễn Minh Nhật  ·  discord: mnhatdz_
 --  github: github.com/nminhnhat010-glitch
 -- ══════════════════════════════════════════════════════════════
@@ -24,7 +24,7 @@ local Cam   = Workspace.CurrentCamera
 local Mouse = LP:GetMouse()
 
 -- ══════════════════════════════════════════════════════════════
---  SINGLETON CLEANUP — chống chạy trùng + dọn Drawing cũ
+--  SINGLETON CLEANUP
 -- ══════════════════════════════════════════════════════════════
 
 local CONNS = {}
@@ -72,7 +72,7 @@ end
 
 local BRAND = {
     name       = "Mnhat Hub",
-    version    = "v3.9",
+    version    = "v4.0",
     author     = "Nguyễn Minh Nhật",
     discord    = "mnhatdz_",
     github     = "github.com/nminhnhat010-glitch",
@@ -155,7 +155,7 @@ end
 local DEFAULT_CFG = deepCopy(CFG)
 
 -- ══════════════════════════════════════════════════════════════
---  CONFIG PERSISTENCE — named configs + manual save + autoload
+--  CONFIG PERSISTENCE
 -- ══════════════════════════════════════════════════════════════
 
 local META_PATH  = "mnhat_meta.json"
@@ -302,10 +302,17 @@ local function w2s(pos)
     return Vector2.new(v.X, v.Y), on, v.Z
 end
 
--- center lấy từ điểm camera đang nhìn -> luôn khớp với w2s/Drawing
 local function center()
     local v = Cam:WorldToViewportPoint(Cam.CFrame.Position + Cam.CFrame.LookVector * 100)
     return Vector2.new(v.X, v.Y)
+end
+
+-- FOV scale tự thích ứng: base 1080p height
+local function scaleFov(v)
+    if not Cam then return v end
+    local vh = Cam.ViewportSize.Y
+    if not vh or vh < 1 then return v end
+    return v * (vh / 1080)
 end
 
 local function los(part, ignore)
@@ -436,10 +443,10 @@ local function resolvePos(p, bn)
 end
 
 -- ══════════════════════════════════════════════════════════════
---  TARGET FINDER
+--  TARGET FINDER — fov truyền vào là pixel đã scale
 -- ══════════════════════════════════════════════════════════════
 
-local function findTarget(fov, tc, wc, bn, predict, pt, priority)
+local function findTarget(fovPx, tc, wc, bn, predict, pt, priority)
     local c = center()
     local best, bestScore, bestPos = nil, math.huge, nil
     for _, plr in ipairs(Players:GetPlayers()) do
@@ -451,7 +458,7 @@ local function findTarget(fov, tc, wc, bn, predict, pt, priority)
         end
         local sp, on = w2s(pos); if not on then continue end
         local sd = (sp - c).Magnitude
-        if sd > fov then continue end
+        if sd > fovPx then continue end
         if wc then
             local b = bone(plr, bn)
             if b and not los(b, {LP.Character}) then continue end
@@ -489,7 +496,7 @@ bind(RunService.RenderStepped:Connect(function()
     if _G.__mnhat_gen ~= GEN then return end
     if not CFG.aimbot.enabled or not aimHold then return end
     if aimDelay and tick() < aimDelay then return end
-    local _, pos = findTarget(CFG.aimbot.fov, CFG.aimbot.team_check,
+    local _, pos = findTarget(scaleFov(CFG.aimbot.fov), CFG.aimbot.team_check,
         CFG.aimbot.wall_check, CFG.aimbot.bone,
         CFG.aimbot.predict, CFG.aimbot.prediction, CFG.aimbot.priority)
     if not pos then aimCurve = nil; return end
@@ -546,7 +553,7 @@ pcall(function()
     mt.__index = function(self, key)
         if _G.__mnhat_gen == GEN and self == Mouse and silentHold and CFG.silent.enabled then
             if key == "Hit" or key == "Target" then
-                local plr, pos = findTarget(CFG.silent.fov, CFG.silent.team_check,
+                local plr, pos = findTarget(scaleFov(CFG.silent.fov), CFG.silent.team_check,
                     CFG.silent.wall_check, CFG.silent.bone, false, 0, "fov")
                 if plr and pos then
                     if CFG.silent.projectile then
@@ -583,11 +590,12 @@ bind(RunService.RenderStepped:Connect(function()
     if not CFG.trigger.enabled or not trigOn then return end
     if tick() - lastShot < CFG.trigger.delay then return end
     local c = center()
+    local fovPx = scaleFov(CFG.trigger.fov)
     for _, plr in ipairs(Players:GetPlayers()) do
         if not alive(plr) or not enemy(plr, CFG.trigger.team_check) then continue end
         local b = bone(plr, "Head"); if not b then continue end
         local sp, on = w2s(b.Position); if not on then continue end
-        if (sp - c).Magnitude > CFG.trigger.fov then continue end
+        if (sp - c).Magnitude > fovPx then continue end
         if CFG.trigger.wall_check and not los(b, {LP.Character}) then continue end
         pcall(function()
             VIM:SendMouseButtonEvent(c.X, c.Y, 0, true, game, 1)
@@ -847,22 +855,20 @@ bind(RunService.Heartbeat:Connect(function()
 end))
 
 -- ══════════════════════════════════════════════════════════════
---  FOV CIRCLE (đồng bộ center + radius = fov)
+--  FOV CIRCLE — scale theo màn hình
 -- ══════════════════════════════════════════════════════════════
 
 local fovC = newD("Circle", {
     Thickness=1, Filled=false, Color=CFG.ui.accent, Transparency=0.7, NumSides=64,
 })
-local fovPhase = 0
-bind(RunService.RenderStepped:Connect(function(dt)
+bind(RunService.RenderStepped:Connect(function()
     if _G.__mnhat_gen ~= GEN then return end
     if not fovC then return end
     if not CFG.aimbot.enabled or not CFG.aimbot.fov_circle then fovC.Visible = false; return end
-    fovPhase = fovPhase + dt * 3
     fovC.Position = center()
-    fovC.Radius = CFG.aimbot.fov
+    fovC.Radius = scaleFov(CFG.aimbot.fov)
     fovC.Color = CFG.ui.accent
-    fovC.Transparency = 0.65 + math.sin(fovPhase * 1.5) * 0.15
+    fovC.Transparency = 0.65
     fovC.Visible = true
 end))
 
@@ -1439,7 +1445,7 @@ end))
 --  PANIC KEY F9
 -- ══════════════════════════════════════════════════════════════
 
-local rebuildUI  -- forward declare
+local rebuildUI
 
 bind(UIS.InputBegan:Connect(function(i, gp)
     if gp then return end
@@ -1488,7 +1494,7 @@ pcall(function()
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  UI  v3.9
+--  UI  v4.0
 -- ══════════════════════════════════════════════════════════════
 
 local UICONNS = {}
@@ -1569,14 +1575,6 @@ local function buildUI()
             ColorSequenceKeypoint.new(1, ACC),
         }
         g.Rotation = 45; g.Parent = stroke
-        task.spawn(function()
-            local r = 45
-            while _G.__mnhat_gen == GEN and gui.Parent do
-                r = (r + 1) % 360
-                g.Rotation = r
-                task.wait(0.04)
-            end
-        end)
     end)
 
     local dragging, dragStart, startPos
@@ -1607,7 +1605,7 @@ local function buildUI()
         end
     end))
 
-    -- animated bg
+    -- animated bg (giảm tải)
     pcall(function()
         local bgLayer = Instance.new("Frame")
         bgLayer.Size = UDim2.new(1,0,1,0); bgLayer.BackgroundColor3 = BG
@@ -1624,7 +1622,9 @@ local function buildUI()
         task.spawn(function()
             local t = 0
             while _G.__mnhat_gen == GEN and gui.Parent do
-                t = t + 0.008; g.Rotation = 45 + math.sin(t) * 90; task.wait(0.03)
+                t = t + 0.015
+                g.Rotation = 45 + math.sin(t) * 90
+                task.wait(0.08)
             end
         end)
     end)
@@ -1671,6 +1671,7 @@ local function buildUI()
     header.Size = UDim2.new(1,0,0,HEADER_H); header.BackgroundColor3 = BG2
     header.BackgroundTransparency = 0.12; header.BorderSizePixel = 0
     header.ZIndex = 10; header.Parent = main
+    header.ClipsDescendants = true
     local hc = Instance.new("UICorner"); hc.CornerRadius = UDim.new(0,14); hc.Parent = header
     makeDrag(header)
 
@@ -1684,28 +1685,44 @@ local function buildUI()
         hg.Rotation = 90; hg.Parent = header
     end)
 
-    -- animated accent line sweep
+    -- header bottom line (tĩnh, không lặp)
     pcall(function()
         local line = Instance.new("Frame")
-        line.Size = UDim2.new(1,-20,0,2); line.Position = UDim2.new(0,10,1,-2)
-        line.BackgroundColor3 = ACC; line.BackgroundTransparency = 0.35
+        line.Size = UDim2.new(1, -20, 0, 1); line.Position = UDim2.new(0, 10, 1, -1)
+        line.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
         line.BorderSizePixel = 0; line.ZIndex = 11; line.Parent = header
-        local lg = Instance.new("UIGradient")
-        lg.Transparency = NumberSequence.new{
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.5, 0),
-            NumberSequenceKeypoint.new(1, 1),
-        }
-        lg.Parent = line
-        task.spawn(function()
-            local t = 0
-            while _G.__mnhat_gen == GEN and gui.Parent do
-                t = t + 0.015
-                lg.Offset = Vector2.new((t % 1), 0)
-                task.wait(0.03)
-            end
-        end)
     end)
+
+    -- sweep 1 lần từ phải xuyên sang trái
+    local function runHeaderSweep()
+        pcall(function()
+            if not header then return end
+            local sweep = Instance.new("Frame")
+            sweep.Name = "sweep"
+            sweep.Size = UDim2.new(0, 220, 0, 2)
+            sweep.Position = UDim2.new(1, 0, 1, -2)
+            sweep.BackgroundColor3 = ACC
+            sweep.BackgroundTransparency = 0
+            sweep.BorderSizePixel = 0
+            sweep.ZIndex = 12
+            sweep.Parent = header
+            local sg = Instance.new("UIGradient")
+            sg.Transparency = NumberSequence.new{
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.5, 0),
+                NumberSequenceKeypoint.new(1, 1),
+            }
+            sg.Parent = sweep
+            local ti = TweenInfo.new(0.9 / ANIM, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            TweenService:Create(sweep, ti, {
+                Position = UDim2.new(-0.5, 0, 1, -2),
+                BackgroundTransparency = 1,
+            }):Play()
+            task.delay(1.2 / ANIM, function()
+                pcall(function() sweep:Destroy() end)
+            end)
+        end)
+    end
 
     pcall(function()
         local url = ""
@@ -1725,7 +1742,7 @@ local function buildUI()
                 while _G.__mnhat_gen == GEN and gui.Parent do
                     t = t + 0.08
                     rs.Transparency = 0.4 + 0.35 * math.sin(t)
-                    task.wait(0.05)
+                    task.wait(0.06)
                 end
             end)
         end)
@@ -1741,7 +1758,7 @@ local function buildUI()
         end)
     end)
 
-    -- brand big + pill (bỏ dòng by/dc)
+    -- brand to + pill
     pcall(function()
         local n = Instance.new("TextLabel")
         n.Size = UDim2.new(0,170,0,30); n.Position = UDim2.new(0,62,0,16)
@@ -1981,9 +1998,9 @@ local function buildUI()
         end
         currentPage = pg
         pg.Visible = true
-        pg.Position = UDim2.new(0, 10, 0, 0)
+        pg.Position = UDim2.new(0, 6, 0, 0)
         pcall(function() pg.CanvasPosition = Vector2.new(0, 0) end)
-        twE(pg, 0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out,
+        twE(pg, 0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out,
             {Position = UDim2.new(0,0,0,0)})
     end
 
@@ -2337,7 +2354,7 @@ local function buildUI()
                     pcall(function()
                         bigTxt.TextColor3 = ACC:Lerp(Color3.new(1,1,1), 0.5 + 0.5 * math.sin(t0))
                     end)
-                    task.wait(0.05)
+                    task.wait(0.06)
                 end
             end)
 
@@ -2478,7 +2495,7 @@ local function buildUI()
             section(p, "aimbot")
             toggle(p, "enable", CFG.aimbot, "enabled")
             keybind(p, "aim key", CFG.aimbot, "key")
-            slider(p, "fov", CFG.aimbot, "fov", 20, 600)
+            slider(p, "fov (auto-scale)", CFG.aimbot, "fov", 20, 600)
             slider(p, "smoothness", CFG.aimbot, "smooth", 1, 100, 0, 100)
             toggle(p, "fov circle", CFG.aimbot, "fov_circle")
             cycle(p, "bone", CFG.aimbot, "bone", {"Head","UpperTorso","HumanoidRootPart"})
@@ -2497,7 +2514,7 @@ local function buildUI()
             section(p, "silent aim")
             toggle(p, "enable silent", CFG.silent, "enabled")
             keybind(p, "silent key", CFG.silent, "key")
-            slider(p, "silent fov", CFG.silent, "fov", 20, 800)
+            slider(p, "silent fov (auto)", CFG.silent, "fov", 20, 800)
             cycle(p, "silent bone", CFG.silent, "bone", {"Head","UpperTorso","HumanoidRootPart"})
             toggle(p, "team check", CFG.silent, "team_check")
             toggle(p, "wall check", CFG.silent, "wall_check")
@@ -2509,7 +2526,7 @@ local function buildUI()
             toggle(p, "enable trigger", CFG.trigger, "enabled")
             keybind(p, "trigger key", CFG.trigger, "key")
             slider(p, "delay ms", CFG.trigger, "delay", 0, 500, 0, 1000)
-            slider(p, "trigger fov", CFG.trigger, "fov", 5, 100)
+            slider(p, "trigger fov (auto)", CFG.trigger, "fov", 5, 100)
             toggle(p, "team check", CFG.trigger, "team_check")
             toggle(p, "wall check", CFG.trigger, "wall_check")
             section(p, "kill aura")
@@ -2625,7 +2642,7 @@ local function buildUI()
         end)
     end
 
-    -- ═══ TAB 5: INFO (đã tinh gọn, đổi tác giả) ═══
+    -- ═══ TAB 5: INFO ═══
     if pages.info then
         pcall(function()
             local p = pages.info
@@ -2658,11 +2675,11 @@ local function buildUI()
             task.spawn(function()
                 local t = 0
                 while _G.__mnhat_gen == GEN and gui.Parent and hero.Parent do
-                    t = t + 0.05
+                    t = t + 0.06
                     pcall(function()
                         orb.Position = UDim2.new(1, -80 + math.sin(t) * 10, 0, -20 + math.cos(t) * 8)
                     end)
-                    task.wait(0.05)
+                    task.wait(0.06)
                 end
             end)
 
@@ -3115,6 +3132,7 @@ local function buildUI()
         twE(main, 0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {
             Size = FULL_SIZE, Position = FULL_POS,
         })
+        task.delay(0.35 / ANIM, runHeaderSweep)
     end
 
     uibind(UIS.InputBegan:Connect(function(i, gp)
@@ -3152,6 +3170,7 @@ local function buildUI()
             Size = FULL_SIZE, Position = FULL_POS,
         })
     end)
+    task.delay(0.45 / ANIM, runHeaderSweep)
 end
 
 buildUI()
