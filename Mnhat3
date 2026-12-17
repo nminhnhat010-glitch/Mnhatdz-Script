@@ -1,22 +1,22 @@
 -- ══════════════════════════════════════════════════════════════
---  nyx cheat v3.2 — bulletproof (mobile + all executors)
+--  nyx cheat v3.4  ·  universal roblox cheat suite
+--  author: nminhnhat010  ·  github.com/nminhnhat010-glitch
 -- ══════════════════════════════════════════════════════════════
 
--- ─── shims cho executor cũ ───
-if not task then
-    task = { wait = wait, spawn = spawn, delay = delay }
-end
+if not task then task = { wait=wait, spawn=spawn, delay=delay } end
 if not typeof then typeof = type end
 
-local Players      = game:GetService("Players")
-local RunService   = game:GetService("RunService")
-local Workspace    = game:GetService("Workspace")
-local UIS          = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local HttpService  = game:GetService("HttpService")
-local CoreGui      = game:GetService("CoreGui")
-local VIM          = game:GetService("VirtualInputManager")
-local SoundService = game:GetService("SoundService")
+local Players         = game:GetService("Players")
+local RunService      = game:GetService("RunService")
+local Workspace       = game:GetService("Workspace")
+local UIS             = game:GetService("UserInputService")
+local TweenService    = game:GetService("TweenService")
+local HttpService     = game:GetService("HttpService")
+local CoreGui         = game:GetService("CoreGui")
+local VIM             = game:GetService("VirtualInputManager")
+local Lighting        = game:GetService("Lighting")
+local TeleportService = game:GetService("TeleportService")
+local VirtualUser     = game:GetService("VirtualUser")
 
 local LP    = Players.LocalPlayer
 local Cam   = Workspace.CurrentCamera
@@ -62,7 +62,40 @@ local CFG = {
         toggle_key=Enum.KeyCode.RightShift, watermark=true,
         notifications=true, anim_speed=1.0,
     },
+    combat = {
+        kill_aura=false, kill_aura_range=15, kill_aura_delay=0.08,
+        hitbox_expander=false, hitbox_size=5,
+        spinbot=false, spinbot_speed=15,
+    },
+    move_extra = {
+        infinite_jump=false, bhop=false, wall_climb=false,
+        low_gravity=false, gravity_value=196.2,
+        walk_on_water=false, ghostphase=false, vehicle_fly=false,
+    },
+    vis_extra = {
+        fullbright=false, no_fog=false,
+        fov_changer=false, fov_value=70,
+        freecam=false, freecam_speed=60,
+        hide_players=false, custom_crosshair=false,
+        crosshair_color=Color3.fromRGB(255,255,255), crosshair_size=8,
+    },
+    utility = {
+        anti_afk=true, anti_fling=false, anti_kick=false,
+        killbrick_remover=false, no_fall_damage=false, god_mode=false,
+        click_tp=false, click_tp_key=Enum.KeyCode.T,
+        tp_player_key=Enum.KeyCode.Y,
+    },
 }
+
+local function deepCopy(t)
+    local n = {}
+    for k, v in pairs(t) do
+        if type(v) == "table" then n[k] = deepCopy(v)
+        else n[k] = v end
+    end
+    return n
+end
+local DEFAULT_CFG = deepCopy(CFG)
 
 -- ══════════════════════════════════════════════════════════════
 --  UTIL
@@ -105,6 +138,17 @@ local function los(part, ignore)
     local h = Workspace:Raycast(o, part.Position - o, rp)
     if not h then return true end
     return h.Instance:IsDescendantOf(part.Parent)
+end
+
+local function setVel(part, v)
+    pcall(function() part.AssemblyLinearVelocity = v end)
+    pcall(function() part.Velocity = v end)
+end
+
+local function getVel(part)
+    local ok, v = pcall(function() return part.AssemblyLinearVelocity end)
+    if ok and v then return v end
+    return part.Velocity
 end
 
 -- ══════════════════════════════════════════════════════════════
@@ -397,7 +441,7 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  ESP
+--  DRAWING + ESP
 -- ══════════════════════════════════════════════════════════════
 
 local Draw = Drawing or (syn and syn.Drawing) or nil
@@ -627,7 +671,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  MOVEMENT
+--  MOVEMENT (base)
 -- ══════════════════════════════════════════════════════════════
 
 RunService.Heartbeat:Connect(function()
@@ -694,7 +738,444 @@ RunService.Stepped:Connect(function()
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  KEYBIND STATE (shared)
+--  v3.4 COMBAT EXTRAS
+-- ══════════════════════════════════════════════════════════════
+
+local lastKillAura = 0
+RunService.Heartbeat:Connect(function()
+    if not CFG.combat.kill_aura then return end
+    if tick() - lastKillAura < CFG.combat.kill_aura_delay then return end
+    local myChar = LP.Character
+    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+    if not myRoot then return end
+    local target, bestDist = nil, CFG.combat.kill_aura_range
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr == LP or not alive(plr) then continue end
+        if not enemy(plr, CFG.aimbot.team_check) then continue end
+        local c = plr.Character
+        local r = c and c:FindFirstChild("HumanoidRootPart")
+        if not r then continue end
+        local d = (r.Position - myRoot.Position).Magnitude
+        if d < bestDist then bestDist = d; target = plr end
+    end
+    if target then
+        pcall(function()
+            local c = center()
+            VIM:SendMouseButtonEvent(c.X, c.Y, 0, true, game, 1)
+            task.wait(0.02)
+            VIM:SendMouseButtonEvent(c.X, c.Y, 0, false, game, 1)
+        end)
+        lastKillAura = tick()
+    end
+end)
+
+local origHeadSize = {}
+RunService.Heartbeat:Connect(function()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr == LP or not alive(plr) then continue end
+        local char = plr.Character
+        local head = char and char:FindFirstChild("Head")
+        if not head then continue end
+        if CFG.combat.hitbox_expander then
+            if not origHeadSize[plr] then origHeadSize[plr] = head.Size end
+            pcall(function()
+                local s = CFG.combat.hitbox_size
+                head.Size = Vector3.new(s, s, s)
+                head.Transparency = 0.7
+                head.CanCollide = false
+            end)
+        elseif origHeadSize[plr] then
+            pcall(function()
+                head.Size = origHeadSize[plr]
+                head.Transparency = 0
+                head.CanCollide = true
+            end)
+            origHeadSize[plr] = nil
+        end
+    end
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+    if not CFG.combat.spinbot then return end
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(CFG.combat.spinbot_speed * 60 * dt), 0)
+end)
+
+-- ══════════════════════════════════════════════════════════════
+--  v3.4 MOVEMENT EXTRAS
+-- ══════════════════════════════════════════════════════════════
+
+UIS.JumpRequest:Connect(function()
+    if not CFG.move_extra.infinite_jump then return end
+    local char = LP.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not CFG.move_extra.bhop then return end
+    local char = LP.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum and hum.FloorMaterial ~= Enum.Material.Air then
+        hum:ChangeState(Enum.HumanoidStateType.Jumping)
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not CFG.move_extra.low_gravity then
+        if Workspace.Gravity ~= 196.2 then Workspace.Gravity = 196.2 end
+        return
+    end
+    if Workspace.Gravity ~= CFG.move_extra.gravity_value then
+        Workspace.Gravity = CFG.move_extra.gravity_value
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not CFG.move_extra.wall_climb then return end
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum then return end
+    if hum.FloorMaterial == Enum.Material.Air then
+        local rp = RaycastParams.new()
+        rp.FilterDescendantsInstances = {char}
+        for _, dir in ipairs({Vector3.new(1,0,0), Vector3.new(-1,0,0), Vector3.new(0,0,1), Vector3.new(0,0,-1)}) do
+            local hit = Workspace:Raycast(root.Position, dir * 3, rp)
+            if hit then
+                local bv = root:FindFirstChild("nyxWallVel") or Instance.new("BodyVelocity")
+                bv.Name = "nyxWallVel"
+                bv.MaxForce = Vector3.new(1e4, 1e4, 1e4)
+                bv.Velocity = Vector3.new(0, 50, 0)
+                bv.Parent = root
+                return
+            end
+        end
+        local bv = root:FindFirstChild("nyxWallVel")
+        if bv then bv:Destroy() end
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not CFG.move_extra.walk_on_water then return end
+    local char = LP.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not hum or hum.FloorMaterial ~= Enum.Material.Air then return end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local rp = RaycastParams.new()
+    rp.FilterDescendantsInstances = {char}
+    local hit = Workspace:Raycast(root.Position, Vector3.new(0, -6, 0), rp)
+    if hit and hit.Material == Enum.Material.Water then
+        local v = getVel(root)
+        setVel(root, Vector3.new(v.X, 0, v.Z))
+    end
+end)
+
+RunService.Stepped:Connect(function()
+    if not CFG.move_extra.ghostphase then return end
+    local char = LP.Character
+    if not char then return end
+    for _, p in ipairs(char:GetDescendants()) do
+        if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if not CFG.move_extra.vehicle_fly then return end
+    local char = LP.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local seat = hum and hum.SeatPart
+    if not seat then return end
+    local cam = Cam.CFrame
+    local m = Vector3.zero
+    if UIS:IsKeyDown(Enum.KeyCode.W) then m = m + cam.LookVector end
+    if UIS:IsKeyDown(Enum.KeyCode.S) then m = m - cam.LookVector end
+    if UIS:IsKeyDown(Enum.KeyCode.Space) then m = m + Vector3.new(0,1,0) end
+    pcall(function() seat.AssemblyLinearVelocity = m * CFG.movement.fly.speed end)
+end)
+
+-- ══════════════════════════════════════════════════════════════
+--  v3.4 VISUALS EXTRAS
+-- ══════════════════════════════════════════════════════════════
+
+local origAmbient, origBright, origOutdoor
+RunService.Heartbeat:Connect(function()
+    if CFG.vis_extra.fullbright then
+        if not origAmbient then
+            origAmbient = Lighting.Ambient
+            origBright = Lighting.Brightness
+            origOutdoor = Lighting.OutdoorAmbient
+        end
+        pcall(function()
+            Lighting.Ambient = Color3.new(1,1,1)
+            Lighting.Brightness = 2
+            Lighting.OutdoorAmbient = Color3.new(1,1,1)
+        end)
+    elseif origAmbient then
+        pcall(function()
+            Lighting.Ambient = origAmbient
+            Lighting.Brightness = origBright
+            Lighting.OutdoorAmbient = origOutdoor
+        end)
+        origAmbient = nil
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not CFG.vis_extra.no_fog then return end
+    pcall(function()
+        Lighting.FogEnd = 1e6
+        Lighting.FogStart = 1e6
+    end)
+end)
+
+RunService.RenderStepped:Connect(function()
+    if not CFG.vis_extra.fov_changer then return end
+    if Cam.FieldOfView ~= CFG.vis_extra.fov_value then
+        Cam.FieldOfView = CFG.vis_extra.fov_value
+    end
+end)
+
+local freecamCF, freecamActive
+RunService.RenderStepped:Connect(function(dt)
+    if CFG.vis_extra.freecam then
+        if not freecamActive then
+            freecamActive = true
+            freecamCF = Cam.CFrame
+        end
+        if freecamCF then
+            local m = Vector3.zero
+            if UIS:IsKeyDown(Enum.KeyCode.W) then m = m + freecamCF.LookVector end
+            if UIS:IsKeyDown(Enum.KeyCode.S) then m = m - freecamCF.LookVector end
+            if UIS:IsKeyDown(Enum.KeyCode.A) then m = m - freecamCF.RightVector end
+            if UIS:IsKeyDown(Enum.KeyCode.D) then m = m + freecamCF.RightVector end
+            if UIS:IsKeyDown(Enum.KeyCode.Space) then m = m + Vector3.new(0,1,0) end
+            if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then m = m - Vector3.new(0,1,0) end
+            freecamCF = freecamCF + m * CFG.vis_extra.freecam_speed * dt
+            Cam.CFrame = freecamCF
+        end
+    else
+        freecamActive = false
+        freecamCF = nil
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr == LP then continue end
+        local char = plr.Character
+        if not char then continue end
+        for _, p in ipairs(char:GetDescendants()) do
+            if p:IsA("BasePart") then
+                pcall(function()
+                    p.LocalTransparencyModifier = CFG.vis_extra.hide_players and 1 or 0
+                end)
+            end
+        end
+    end
+end)
+
+local crosshairD
+RunService.RenderStepped:Connect(function()
+    if not Draw then return end
+    if CFG.vis_extra.custom_crosshair then
+        if not crosshairD then
+            crosshairD = {
+                h = newD("Line", { Thickness=2, Color=CFG.vis_extra.crosshair_color }),
+                v = newD("Line", { Thickness=2, Color=CFG.vis_extra.crosshair_color }),
+            }
+        end
+        if crosshairD.h and crosshairD.v then
+            local c = center()
+            local s = CFG.vis_extra.crosshair_size
+            crosshairD.h.From = Vector2.new(c.X - s, c.Y)
+            crosshairD.h.To = Vector2.new(c.X + s, c.Y)
+            crosshairD.h.Color = CFG.vis_extra.crosshair_color
+            crosshairD.h.Visible = true
+            crosshairD.v.From = Vector2.new(c.X, c.Y - s)
+            crosshairD.v.To = Vector2.new(c.X, c.Y + s)
+            crosshairD.v.Color = CFG.vis_extra.crosshair_color
+            crosshairD.v.Visible = true
+        end
+    elseif crosshairD then
+        if crosshairD.h then crosshairD.h.Visible = false end
+        if crosshairD.v then crosshairD.v.Visible = false end
+    end
+end)
+
+-- ══════════════════════════════════════════════════════════════
+--  v3.4 UTILITY
+-- ══════════════════════════════════════════════════════════════
+
+LP.Idled:Connect(function()
+    if not CFG.utility.anti_afk then return end
+    pcall(function()
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new())
+    end)
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not CFG.utility.anti_fling then return end
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local v = getVel(root)
+    if v.Magnitude > 200 then
+        setVel(root, Vector3.zero)
+        pcall(function() root.AssemblyAngularVelocity = Vector3.zero end)
+        pcall(function() root.RotVelocity = Vector3.zero end)
+    end
+end)
+
+-- anti-kick via metatable (dynamic)
+pcall(function()
+    local mt = getmetatable(LP)
+    if not mt then return end
+    local idx = mt.__index
+    if type(idx) == "function" then
+        mt.__index = function(self, key)
+            if self == LP and key == "Kick" and CFG.utility.anti_kick then
+                return function() end
+            end
+            return idx(self, key)
+        end
+    elseif type(idx) == "table" then
+        mt.__index = function(self, key)
+            if self == LP and key == "Kick" and CFG.utility.anti_kick then
+                return function() end
+            end
+            return idx[key]
+        end
+    end
+    if setreadonly then pcall(setreadonly, mt, false) end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not CFG.utility.killbrick_remover then return end
+    for _, d in ipairs(Workspace:GetDescendants()) do
+        if d:IsA("BasePart") then
+            local n = d.Name:lower()
+            if n:find("kill") or n:find("damage") or n:find("lava") then
+                pcall(function() d:Destroy() end)
+            end
+        end
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not CFG.utility.no_fall_damage then return end
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local v = getVel(root)
+    if v.Y < -50 then
+        setVel(root, Vector3.new(v.X, 0, v.Z))
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not CFG.utility.god_mode then return end
+    local char = LP.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Health < hum.MaxHealth then
+        hum.Health = hum.MaxHealth
+    end
+end)
+
+UIS.InputBegan:Connect(function(i, gp)
+    if gp then return end
+    if not CFG.utility.click_tp then return end
+    if i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local ray = Cam:ViewportPointToRay(i.Position.X, i.Position.Y, 0)
+    local rp = RaycastParams.new()
+    rp.FilterDescendantsInstances = {LP.Character}
+    local hit = Workspace:Raycast(ray.Origin, ray.Direction * 5000, rp)
+    if hit then
+        pcall(function() root.CFrame = CFrame.new(hit.Position + Vector3.new(0, 3, 0)) end)
+    end
+end)
+
+UIS.InputBegan:Connect(function(i, gp)
+    if gp then return end
+    if i.KeyCode == CFG.utility.tp_player_key then
+        local target, best = nil, 100
+        local c = center()
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr == LP or not alive(plr) then continue end
+            local b = bone(plr, "Head")
+            if b then
+                local sp, on = w2s(b.Position)
+                if on then
+                    local d = (sp - c).Magnitude
+                    if d < best then best = d; target = plr end
+                end
+            end
+        end
+        if target then
+            local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            local tRoot = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+            if myRoot and tRoot then
+                pcall(function() myRoot.CFrame = tRoot.CFrame + Vector3.new(0, 3, 0) end)
+                notif("teleport", "-> " .. target.Name, CFG.ui.accent)
+            end
+        end
+    end
+end)
+
+local savedPos
+local function savePos()
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if root then savedPos = root.CFrame; notif("pos", "saved", Color3.fromRGB(80,200,100)) end
+end
+local function loadPos()
+    if not savedPos then return end
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if root then pcall(function() root.CFrame = savedPos end); notif("pos", "teleported", CFG.ui.accent) end
+end
+
+local function serverHop()
+    pcall(function()
+        local url = "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
+        local data = HttpService:JSONDecode(game:HttpGet(url))
+        for _, s in ipairs(data.data) do
+            if s.playing < s.maxPlayers and s.id ~= game.JobId then
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, s.id, LP)
+                return
+            end
+        end
+        TeleportService:Teleport(game.PlaceId, LP)
+    end)
+end
+
+local function rejoin()
+    pcall(function() TeleportService:Teleport(game.PlaceId, LP) end)
+end
+
+local function resetChar()
+    local char = LP.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum then pcall(function() hum.Health = 0 end) end
+end
+
+UIS.InputBegan:Connect(function(i, gp)
+    if gp then return end
+    if i.KeyCode == Enum.KeyCode.F5 then savePos() end
+    if i.KeyCode == Enum.KeyCode.F6 then loadPos() end
+    if i.KeyCode == Enum.KeyCode.F7 then serverHop() end
+    if i.KeyCode == Enum.KeyCode.F8 then rejoin() end
+end)
+
+-- ══════════════════════════════════════════════════════════════
+--  KEYBIND STATE
 -- ══════════════════════════════════════════════════════════════
 
 local kp = { active=false, btn=nil, tbl=nil, key=nil, close=nil }
@@ -709,7 +1190,7 @@ UIS.InputBegan:Connect(function(i, gp)
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  UI v3.2  —  bulletproof
+--  UI v3.4  —  5 tab · footer · author
 -- ══════════════════════════════════════════════════════════════
 
 local function buildUI()
@@ -750,21 +1231,23 @@ local function buildUI()
         end)
     end
 
-    -- state sớm
-    local minimized, menuOpen = false, true
+    local HEADER_H = 56
+    local FOOTER_H = 34
     local FULL_SIZE = UDim2.new(0, 600, 0, 500)
     local FULL_POS  = UDim2.new(0.5, -300, 0.5, -250)
-    local MIN_SIZE  = UDim2.new(0, 600, 0, 56)
-    local side, content, statsFrame, header
+    local MIN_SIZE  = UDim2.new(0, 600, 0, HEADER_H)
+    local BODY_H    = 500 - HEADER_H - FOOTER_H
 
-    -- main
+    local minimized, menuOpen = false, true
+    local side, content, statsFrame, header, footer
+
     local main = Instance.new("Frame")
     main.Size = FULL_SIZE
     main.Position = FULL_POS
     main.BackgroundColor3 = BG
     main.BorderSizePixel = 0
     main.Active = true
-    main.Draggable = false  -- dùng manual drag cho cả mobile + desktop
+    main.Draggable = false
     main.ClipsDescendants = true
     main.Parent = gui
     local mc = Instance.new("UICorner"); mc.CornerRadius = UDim.new(0, 14); mc.Parent = main
@@ -781,7 +1264,6 @@ local function buildUI()
         g.Rotation = 45; g.Parent = stroke
     end)
 
-    -- manual drag (header)
     local dragging, dragStart, startPos
     local function makeDrag(handle)
         handle.InputBegan:Connect(function(input, gp)
@@ -792,9 +1274,7 @@ local function buildUI()
                 dragStart = input.Position
                 startPos = main.Position
                 input.Changed:Connect(function()
-                    if input.UserInputState == Enum.UserInputState.End then
-                        dragging = false
-                    end
+                    if input.UserInputState == Enum.UserInputState.End then dragging = false end
                 end)
             end
         end)
@@ -812,7 +1292,6 @@ local function buildUI()
         end
     end)
 
-    -- animated bg (all pcall)
     pcall(function()
         local bgLayer = Instance.new("Frame")
         bgLayer.Size = UDim2.new(1,0,1,0); bgLayer.BackgroundColor3 = BG
@@ -834,7 +1313,6 @@ local function buildUI()
         end)
     end)
 
-    -- orbs
     pcall(function()
         local orbLayer = Instance.new("Frame")
         orbLayer.Size = UDim2.new(1,0,1,0); orbLayer.BackgroundTransparency = 1
@@ -871,13 +1349,13 @@ local function buildUI()
         end)
     end)
 
-    -- header
+    -- HEADER
     header = Instance.new("Frame")
-    header.Size = UDim2.new(1,0,0,56); header.BackgroundColor3 = BG2
+    header.Name = "header"
+    header.Size = UDim2.new(1,0,0,HEADER_H); header.BackgroundColor3 = BG2
     header.BackgroundTransparency = 0.15; header.BorderSizePixel = 0
     header.ZIndex = 10; header.Parent = main
     local hc = Instance.new("UICorner"); hc.CornerRadius = UDim.new(0,14); hc.Parent = header
-
     makeDrag(header)
 
     pcall(function()
@@ -887,7 +1365,6 @@ local function buildUI()
         line.ZIndex = 11; line.Parent = header
     end)
 
-    -- avatar
     pcall(function()
         local url = ""
         pcall(function()
@@ -905,7 +1382,6 @@ local function buildUI()
         end)
     end)
 
-    -- name + version
     pcall(function()
         local n = Instance.new("TextLabel")
         n.Size = UDim2.new(0,120,0,18); n.Position = UDim2.new(0,58,0,11)
@@ -917,13 +1393,12 @@ local function buildUI()
         local v = Instance.new("TextLabel")
         v.Size = UDim2.new(0,200,0,12); v.Position = UDim2.new(0,58,0,29)
         v.BackgroundTransparency = 1
-        v.Text = "v3.2  ·  " .. tostring(LP.DisplayName)
+        v.Text = "v3.4  ·  " .. tostring(LP.DisplayName)
         v.TextColor3 = MUT; v.Font = FONT; v.TextSize = 10
         v.TextXAlignment = Enum.TextXAlignment.Left
         v.ZIndex = 12; v.Parent = header
     end)
 
-    -- stats
     pcall(function()
         statsFrame = Instance.new("Frame")
         statsFrame.Size = UDim2.new(0,190,0,34); statsFrame.Position = UDim2.new(1,-250,0.5,-17)
@@ -964,7 +1439,6 @@ local function buildUI()
         end)
     end)
 
-    -- window buttons
     local function makeWinBtn(txt, col, x, hoverCol)
         local b = Instance.new("TextButton")
         b.Size = UDim2.new(0,30,0,30); b.Position = UDim2.new(1,x,0.5,-15)
@@ -985,12 +1459,12 @@ local function buildUI()
     local closeBtn = makeWinBtn("X", Color3.fromRGB(200,60,60), -38, Color3.fromRGB(230,60,60))
     local minBtn   = makeWinBtn("-", Color3.fromRGB(80,80,95), -74, Color3.fromRGB(120,120,140))
 
-    -- handler NGAY sau khi tạo nút
     local function resetState()
         minimized = false
         if side then side.Visible = true end
         if content then content.Visible = true end
         if statsFrame then statsFrame.Visible = true end
+        if footer then footer.Visible = true end
         main.Size = FULL_SIZE; main.Position = FULL_POS
         minBtn.Text = "-"
     end
@@ -1010,6 +1484,7 @@ local function buildUI()
             if side then side.Visible = false end
             if content then content.Visible = false end
             if statsFrame then statsFrame.Visible = false end
+            if footer then footer.Visible = false end
             twE(main, 0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {
                 Size = MIN_SIZE, Position = UDim2.new(0.5,-300,0.5,-28),
             })
@@ -1022,15 +1497,61 @@ local function buildUI()
                 if side then side.Visible = true end
                 if content then content.Visible = true end
                 if statsFrame then statsFrame.Visible = true end
+                if footer then footer.Visible = true end
             end)
             minBtn.Text = "-"
         end
     end)
 
-    -- sidebar
+    footer = Instance.new("Frame")
+    footer.Name = "footer"
+    footer.Size = UDim2.new(1, 0, 0, FOOTER_H)
+    footer.Position = UDim2.new(0, 0, 1, -FOOTER_H)
+    footer.BackgroundColor3 = BG2
+    footer.BackgroundTransparency = 0.25
+    footer.BorderSizePixel = 0; footer.ZIndex = 10; footer.Parent = main
+
+    pcall(function()
+        local fline = Instance.new("Frame")
+        fline.Size = UDim2.new(1, -20, 0, 1); fline.Position = UDim2.new(0, 10, 0, 0)
+        fline.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+        fline.BorderSizePixel = 0; fline.ZIndex = 11; fline.Parent = footer
+
+        local authorL = Instance.new("TextLabel")
+        authorL.Size = UDim2.new(0, 180, 1, 0); authorL.Position = UDim2.new(0, 14, 0, 0)
+        authorL.BackgroundTransparency = 1
+        authorL.Text = "made by nminhnhat010"
+        authorL.TextColor3 = MUT; authorL.Font = FONT; authorL.TextSize = 11
+        authorL.TextXAlignment = Enum.TextXAlignment.Left
+        authorL.ZIndex = 11; authorL.Parent = footer
+
+        local versionL = Instance.new("TextLabel")
+        versionL.Size = UDim2.new(0, 200, 1, 0); versionL.Position = UDim2.new(0.5, -100, 0, 0)
+        versionL.BackgroundTransparency = 1
+        versionL.Text = "v3.4  ·  " .. CFG.ui.toggle_key.Name .. " = menu"
+        versionL.TextColor3 = DIM; versionL.Font = FONT; versionL.TextSize = 10
+        versionL.ZIndex = 11; versionL.Parent = footer
+
+        local ghBtn = Instance.new("TextButton")
+        ghBtn.Size = UDim2.new(0, 190, 1, 0); ghBtn.Position = UDim2.new(1, -204, 0, 0)
+        ghBtn.BackgroundTransparency = 1
+        ghBtn.Text = "github.com/nminhnhat010-glitch"
+        ghBtn.TextColor3 = ACC; ghBtn.Font = FONT; ghBtn.TextSize = 10
+        ghBtn.TextXAlignment = Enum.TextXAlignment.Right
+        ghBtn.AutoButtonColor = false; ghBtn.ZIndex = 11; ghBtn.Parent = footer
+        ghBtn.MouseButton1Click:Connect(function()
+            pcall(function()
+                if setclipboard then setclipboard("https://github.com/nminhnhat010-glitch") end
+                notif("link", "copied github link", ACC)
+            end)
+        end)
+    end)
+
     pcall(function()
         side = Instance.new("Frame")
-        side.Size = UDim2.new(0,140,1,-56); side.Position = UDim2.new(0,0,0,56)
+        side.Name = "sidebar"
+        side.Size = UDim2.new(0, 140, 0, BODY_H)
+        side.Position = UDim2.new(0, 0, 0, HEADER_H)
         side.BackgroundColor3 = BG2; side.BackgroundTransparency = 0.35
         side.BorderSizePixel = 0; side.ZIndex = 10; side.Parent = main
         local l = Instance.new("UIListLayout")
@@ -1039,21 +1560,19 @@ local function buildUI()
         pad.PaddingTop = UDim.new(0,10)
         pad.PaddingLeft = UDim.new(0,8); pad.PaddingRight = UDim.new(0,8)
         pad.Parent = side
-
         local div = Instance.new("Frame")
         div.Size = UDim2.new(0,1,1,0); div.Position = UDim2.new(1,-1,0,0)
         div.BackgroundColor3 = Color3.fromRGB(30,30,40); div.BorderSizePixel = 0
         div.ZIndex = 10; div.Parent = side
     end)
 
-    -- content
     pcall(function()
         content = Instance.new("Frame")
-        content.Size = UDim2.new(1,-140,1,-56); content.Position = UDim2.new(0,140,0,56)
+        content.Name = "content"
+        content.Size = UDim2.new(1,-140,0,BODY_H); content.Position = UDim2.new(0,140,0,HEADER_H)
         content.BackgroundTransparency = 1; content.ZIndex = 10; content.Parent = main
     end)
 
-    -- search
     local searchBox
     pcall(function()
         if not content then return end
@@ -1078,7 +1597,6 @@ local function buildUI()
         searchBox.ZIndex = 12; searchBox.Parent = wrap
     end)
 
-    -- pages container
     local pagesWrap
     pcall(function()
         if not content then return end
@@ -1087,7 +1605,6 @@ local function buildUI()
         pagesWrap.BackgroundTransparency = 1; pagesWrap.ZIndex = 10; pagesWrap.Parent = content
     end)
 
-    -- tabs + pages (per-tab pcall)
     local pages, currentPage, tabBtns, allWidgets = {}, nil, {}, {}
 
     local function switchPage(name)
@@ -1110,10 +1627,11 @@ local function buildUI()
 
     if side and pagesWrap then
         local tabs = {
-            { name="aimbot",   icon=">", label="aimbot" },
-            { name="visuals",  icon="o", label="visuals" },
-            { name="movement", icon="*", label="movement" },
-            { name="settings", icon="#", label="settings" },
+            { name="main",     icon=">", label="Main" },
+            { name="esp",      icon="o", label="ESP" },
+            { name="movement", icon="*", label="Movement" },
+            { name="utility",  icon="!", label="Utility" },
+            { name="settings", icon="#", label="Settings" },
         }
         for i, t in ipairs(tabs) do
             local ok, err = pcall(function()
@@ -1201,7 +1719,6 @@ local function buildUI()
         end
     end
 
-    -- widget builders (self-contained pcall)
     local order = 0
     local function ord() order = order + 1; return order end
 
@@ -1230,7 +1747,7 @@ local function buildUI()
     end
 
     local function toggle(page, text, tbl, key, onChange, tip)
-        local ok = pcall(function()
+        pcall(function()
             local f = Instance.new("Frame")
             f.Size = UDim2.new(1,0,0,36)
             f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.15
@@ -1276,7 +1793,6 @@ local function buildUI()
             end)
             register(f, text, page)
         end)
-        if not ok then warn("[nyx ui] toggle "..tostring(text).." fail") end
     end
 
     local function slider(page, text, tbl, key, min, max, dec, scale, tip)
@@ -1325,13 +1841,12 @@ local function buildUI()
             local kc = Instance.new("UICorner"); kc.CornerRadius = UDim.new(1,0); kc.Parent = knob
 
             local dragging = false
-            local function onPress(i)
+            bar.InputBegan:Connect(function(i)
                 if i.UserInputType == Enum.UserInputType.MouseButton1
                 or i.UserInputType == Enum.UserInputType.Touch then
                     dragging = true
                 end
-            end
-            bar.InputBegan:Connect(onPress)
+            end)
             UIS.InputEnded:Connect(function(i)
                 if dragging then
                     if i.UserInputType == Enum.UserInputType.MouseButton1
@@ -1553,10 +2068,28 @@ local function buildUI()
         end)
     end
 
-    -- fill pages
-    if pages.aimbot then
+    local function bigBtn(page, text, col, cb)
         pcall(function()
-            local p = pages.aimbot
+            local b = Instance.new("TextButton")
+            b.Size = UDim2.new(1, 0, 0, 36)
+            b.BackgroundColor3 = col; b.BorderSizePixel = 0
+            b.Text = text; b.TextColor3 = TXT
+            b.Font = FONT; b.TextSize = 12
+            b.AutoButtonColor = false
+            b.LayoutOrder = ord(); b.ZIndex = 11; b.Parent = page
+            local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 7); c.Parent = b
+            b.MouseEnter:Connect(function() tw(b, 0.14, {BackgroundColor3 = col:Lerp(Color3.new(1,1,1), 0.15)}) end)
+            b.MouseLeave:Connect(function() tw(b, 0.14, {BackgroundColor3 = col}) end)
+            b.MouseButton1Click:Connect(function() pcall(cb) end)
+        end)
+    end
+
+    -- ══════════════════════════════════════════════════════════
+    --  TAB 1: MAIN
+    -- ══════════════════════════════════════════════════════════
+    if pages.main then
+        pcall(function()
+            local p = pages.main
             section(p, "aimbot")
             toggle(p, "enable", CFG.aimbot, "enabled")
             keybind(p, "aim key", CFG.aimbot, "key")
@@ -1594,6 +2127,15 @@ local function buildUI()
             slider(p, "trigger fov", CFG.trigger, "fov", 5, 100)
             toggle(p, "team check", CFG.trigger, "team_check")
             toggle(p, "wall check", CFG.trigger, "wall_check")
+            section(p, "kill aura")
+            toggle(p, "enable kill aura", CFG.combat, "kill_aura")
+            slider(p, "range", CFG.combat, "kill_aura_range", 5, 50)
+            slider(p, "delay ms", CFG.combat, "kill_aura_delay", 0, 500, 0, 1000)
+            section(p, "hitbox / spinbot")
+            toggle(p, "hitbox expander", CFG.combat, "hitbox_expander")
+            slider(p, "hitbox size", CFG.combat, "hitbox_size", 2, 20)
+            toggle(p, "spinbot", CFG.combat, "spinbot")
+            slider(p, "spin speed", CFG.combat, "spinbot_speed", 1, 30)
             section(p, "resolver")
             toggle(p, "enable resolver", CFG.resolver, "enabled")
             slider(p, "strength", CFG.resolver, "strength", 5, 100, 0, 100)
@@ -1603,9 +2145,12 @@ local function buildUI()
         end)
     end
 
-    if pages.visuals then
+    -- ══════════════════════════════════════════════════════════
+    --  TAB 2: ESP
+    -- ══════════════════════════════════════════════════════════
+    if pages.esp then
         pcall(function()
-            local p = pages.visuals
+            local p = pages.esp
             section(p, "esp")
             toggle(p, "enable esp", CFG.esp, "enabled")
             cycle(p, "box style", CFG.esp, "box_style", {"corner","full"})
@@ -1630,9 +2175,23 @@ local function buildUI()
             toggle(p, "enable antiaim", CFG.antiaim, "enabled")
             cycle(p, "mode", CFG.antiaim, "mode", {"jitter","spin","down","random","zero"})
             slider(p, "speed", CFG.antiaim, "speed", 1, 30)
+            section(p, "visuals extra")
+            toggle(p, "fullbright", CFG.vis_extra, "fullbright")
+            toggle(p, "no fog", CFG.vis_extra, "no_fog")
+            toggle(p, "fov changer", CFG.vis_extra, "fov_changer")
+            slider(p, "fov value", CFG.vis_extra, "fov_value", 40, 120)
+            toggle(p, "freecam", CFG.vis_extra, "freecam")
+            slider(p, "freecam speed", CFG.vis_extra, "freecam_speed", 10, 200)
+            toggle(p, "hide players", CFG.vis_extra, "hide_players")
+            toggle(p, "custom crosshair", CFG.vis_extra, "custom_crosshair")
+            slider(p, "crosshair size", CFG.vis_extra, "crosshair_size", 4, 20)
+            colorPicker(p, "crosshair color", CFG.vis_extra, "crosshair_color")
         end)
     end
 
+    -- ══════════════════════════════════════════════════════════
+    --  TAB 3: MOVEMENT
+    -- ══════════════════════════════════════════════════════════
     if pages.movement then
         pcall(function()
             local p = pages.movement
@@ -1649,9 +2208,47 @@ local function buildUI()
             section(p, "noclip")
             toggle(p, "enable noclip", CFG.movement.noclip, "enabled")
             keybind(p, "noclip key", CFG.movement.noclip, "key")
+            section(p, "extra movement")
+            toggle(p, "infinite jump", CFG.move_extra, "infinite_jump")
+            toggle(p, "bhop", CFG.move_extra, "bhop")
+            toggle(p, "wall climb", CFG.move_extra, "wall_climb")
+            toggle(p, "walk on water", CFG.move_extra, "walk_on_water")
+            toggle(p, "ghostphase", CFG.move_extra, "ghostphase")
+            toggle(p, "vehicle fly", CFG.move_extra, "vehicle_fly")
+            toggle(p, "low gravity", CFG.move_extra, "low_gravity")
+            slider(p, "gravity value", CFG.move_extra, "gravity_value", 50, 300)
         end)
     end
 
+    -- ══════════════════════════════════════════════════════════
+    --  TAB 4: UTILITY
+    -- ══════════════════════════════════════════════════════════
+    if pages.utility then
+        pcall(function()
+            local p = pages.utility
+            section(p, "anti / safety")
+            toggle(p, "anti-afk", CFG.utility, "anti_afk")
+            toggle(p, "anti-fling", CFG.utility, "anti_fling")
+            toggle(p, "anti-kick", CFG.utility, "anti_kick")
+            toggle(p, "killbrick remover", CFG.utility, "killbrick_remover")
+            toggle(p, "no fall damage", CFG.utility, "no_fall_damage")
+            toggle(p, "god mode (local)", CFG.utility, "god_mode")
+            section(p, "teleport")
+            toggle(p, "click tp", CFG.utility, "click_tp")
+            keybind(p, "click tp key", CFG.utility, "click_tp_key")
+            keybind(p, "tp player key", CFG.utility, "tp_player_key")
+            section(p, "server")
+            bigBtn(p, "server hop (F7)", Color3.fromRGB(40, 60, 100), serverHop)
+            bigBtn(p, "rejoin (F8)", Color3.fromRGB(60, 60, 60), rejoin)
+            bigBtn(p, "reset character", Color3.fromRGB(100, 50, 50), resetChar)
+            bigBtn(p, "save position (F5)", Color3.fromRGB(40, 100, 60), savePos)
+            bigBtn(p, "load position (F6)", Color3.fromRGB(40, 80, 100), loadPos)
+        end)
+    end
+
+    -- ══════════════════════════════════════════════════════════
+    --  TAB 5: SETTINGS
+    -- ══════════════════════════════════════════════════════════
     if pages.settings then
         pcall(function()
             local p = pages.settings
@@ -1661,22 +2258,8 @@ local function buildUI()
             keybind(p, "menu toggle", CFG.ui, "toggle_key")
             slider(p, "anim speed", CFG.ui, "anim_speed", 5, 30, 1, 10)
             section(p, "config")
-
-            local function bigBtn(text, col, cb)
-                local b = Instance.new("TextButton")
-                b.Size = UDim2.new(1,0,0,36)
-                b.BackgroundColor3 = col; b.BorderSizePixel = 0
-                b.Text = text; b.TextColor3 = TXT
-                b.Font = FONT; b.TextSize = 12
-                b.AutoButtonColor = false
-                b.LayoutOrder = ord(); b.ZIndex = 11; b.Parent = p
-                local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0,7); c.Parent = b
-                b.MouseButton1Click:Connect(function() pcall(cb) end)
-            end
-
-            bigBtn("save config", Color3.fromRGB(40,100,65), function()
-                if not writefile then notif("config", "executor khong ho tro writefile", RED); return end
-                local data = {}
+            bigBtn(p, "save config", Color3.fromRGB(40, 100, 65), function()
+                if not writefile then notif("config", "no writefile", RED); return end
                 local function ser(t)
                     local out = {}
                     for k, v in pairs(t) do
@@ -1688,12 +2271,12 @@ local function buildUI()
                     end
                     return out
                 end
-                writefile("nyx_v32.json", HttpService:JSONEncode(ser(CFG)))
-                notif("config", "da luu", GRN)
+                writefile("nyx_v34.json", HttpService:JSONEncode(ser(CFG)))
+                notif("config", "saved", GRN)
             end)
-            bigBtn("load config", Color3.fromRGB(40,65,100), function()
-                if not readfile then notif("config", "executor khong ho tro readfile", RED); return end
-                local data = HttpService:JSONDecode(readfile("nyx_v32.json"))
+            bigBtn(p, "load config", Color3.fromRGB(40, 65, 100), function()
+                if not readfile then notif("config", "no readfile", RED); return end
+                local data = HttpService:JSONDecode(readfile("nyx_v34.json"))
                 local function apply(t, s)
                     for k, v in pairs(s) do
                         if type(v) == "table" then
@@ -1709,12 +2292,82 @@ local function buildUI()
                     end
                 end
                 apply(CFG, data)
-                notif("config", "da load", GRN)
+                notif("config", "loaded", GRN)
+            end)
+            bigBtn(p, "reset to default", Color3.fromRGB(100, 60, 40), function()
+                local function apply(t, s)
+                    for k, v in pairs(s) do
+                        if type(v) == "table" and type(t[k]) == "table" then apply(t[k], v)
+                        else t[k] = v end
+                    end
+                end
+                apply(CFG, DEFAULT_CFG)
+                notif("config", "reset", Color3.fromRGB(255, 180, 80))
+            end)
+            section(p, "shortcuts")
+            local shortcuts = {
+                {"menu toggle", CFG.ui.toggle_key.Name},
+                {"aimbot", CFG.aimbot.key.Name .. " (hold)"},
+                {"silent", CFG.silent.key.Name .. " (hold)"},
+                {"trigger", CFG.trigger.key.Name .. " (toggle)"},
+                {"fly", CFG.movement.fly.key.Name .. " (toggle)"},
+                {"noclip", CFG.movement.noclip.key.Name .. " (toggle)"},
+                {"tp player", CFG.utility.tp_player_key.Name},
+                {"click tp", CFG.utility.click_tp_key.Name},
+                {"save pos", "F5"}, {"load pos", "F6"},
+                {"server hop", "F7"}, {"rejoin", "F8"},
+            }
+            for _, s in ipairs(shortcuts) do
+                local row = Instance.new("Frame")
+                row.Size = UDim2.new(1, 0, 0, 26)
+                row.BackgroundColor3 = BG3; row.BackgroundTransparency = 0.25
+                row.BorderSizePixel = 0; row.LayoutOrder = ord(); row.Parent = p
+                local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 5); c.Parent = row
+                local k = Instance.new("TextLabel")
+                k.Size = UDim2.new(0, 110, 1, 0); k.Position = UDim2.new(0, 10, 0, 0)
+                k.BackgroundTransparency = 1; k.Text = s[1]
+                k.TextColor3 = TXT; k.Font = FONT; k.TextSize = 11
+                k.TextXAlignment = Enum.TextXAlignment.Left; k.Parent = row
+                local v = Instance.new("TextLabel")
+                v.Size = UDim2.new(1, -130, 1, 0); v.Position = UDim2.new(0, 120, 0, 0)
+                v.BackgroundTransparency = 1; v.Text = s[2]
+                v.TextColor3 = ACC; v.Font = FONT; v.TextSize = 11
+                v.TextXAlignment = Enum.TextXAlignment.Right; v.Parent = row
+            end
+            section(p, "about")
+            local card = Instance.new("Frame")
+            card.Size = UDim2.new(1, 0, 0, 78)
+            card.BackgroundColor3 = BG3; card.BackgroundTransparency = 0.1
+            card.BorderSizePixel = 0; card.LayoutOrder = ord(); card.Parent = p
+            local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 8); cc.Parent = card
+            local ttl = Instance.new("TextLabel")
+            ttl.Size = UDim2.new(1, -20, 0, 22); ttl.Position = UDim2.new(0, 12, 0, 8)
+            ttl.BackgroundTransparency = 1
+            ttl.Text = "nyx cheat v3.4"
+            ttl.TextColor3 = ACC; ttl.Font = FONTB; ttl.TextSize = 15
+            ttl.TextXAlignment = Enum.TextXAlignment.Left; ttl.Parent = card
+            local auth = Instance.new("TextLabel")
+            auth.Size = UDim2.new(1, -20, 0, 16); auth.Position = UDim2.new(0, 12, 0, 32)
+            auth.BackgroundTransparency = 1
+            auth.Text = "made by nminhnhat010"
+            auth.TextColor3 = TXT; auth.Font = FONT; auth.TextSize = 11
+            auth.TextXAlignment = Enum.TextXAlignment.Left; auth.Parent = card
+            local gh = Instance.new("TextButton")
+            gh.Size = UDim2.new(1, -20, 0, 22); gh.Position = UDim2.new(0, 12, 0, 50)
+            gh.BackgroundTransparency = 1
+            gh.Text = "github.com/nminhnhat010-glitch"
+            gh.TextColor3 = ACC; gh.Font = FONT; gh.TextSize = 10
+            gh.TextXAlignment = Enum.TextXAlignment.Left
+            gh.AutoButtonColor = false; gh.Parent = card
+            gh.MouseButton1Click:Connect(function()
+                pcall(function()
+                    if setclipboard then setclipboard("https://github.com/nminhnhat010-glitch") end
+                    notif("link", "copied github link", ACC)
+                end)
             end)
         end)
     end
 
-    -- search filter
     if searchBox then
         pcall(function()
             searchBox:GetPropertyChangedSignal("Text"):Connect(function()
@@ -1727,12 +2380,11 @@ local function buildUI()
         end)
     end
 
-    -- watermark
     pcall(function()
         local wm = Instance.new("TextLabel")
         wm.Size = UDim2.new(0,340,0,22); wm.Position = UDim2.new(0,16,0,12)
         wm.BackgroundTransparency = 1
-        wm.Text = "nyx cheat v3.2  ·  "..tostring(LP.DisplayName).."  ·  "..LP.Name
+        wm.Text = "nyx cheat v3.4  ·  "..tostring(LP.DisplayName).."  ·  "..LP.Name
         wm.TextColor3 = ACC; wm.Font = FONT; wm.TextSize = 12
         wm.TextXAlignment = Enum.TextXAlignment.Left
         wm.ZIndex = 500; wm.Parent = gui
@@ -1741,7 +2393,6 @@ local function buildUI()
         end)
     end)
 
-    -- menu toggle
     local function openMenu()
         menuOpen = true; gui.Enabled = true
         resetState()
@@ -1767,15 +2418,14 @@ local function buildUI()
         end
     end)
 
-    -- initial
-    if tabBtns.aimbot then
-        local tb = tabBtns.aimbot
+    if tabBtns.main then
+        local tb = tabBtns.main
         tb.btn.BackgroundTransparency = 0
         tb.btn.BackgroundColor3 = BG3
         tb.ico.TextColor3 = ACC
         tb.lbl.TextColor3 = TXT
         tb.ind.Size = UDim2.new(0,3,0,22)
-        switchPage("aimbot")
+        switchPage("main")
     end
 
     main.Size = UDim2.new(0,0,0,0)
@@ -1788,5 +2438,7 @@ local function buildUI()
 end
 
 buildUI()
-notif("nyx v3.2", "loaded - toggle: "..CFG.ui.toggle_key.Name, CFG.ui.accent)
-print("[nyx v3.2] loaded")
+notif("nyx v3.4", "loaded - toggle: "..CFG.ui.toggle_key.Name, CFG.ui.accent)
+print("[nyx v3.4] loaded")
+print("  author: nminhnhat010")
+print("  github: github.com/nminhnhat010-glitch")
