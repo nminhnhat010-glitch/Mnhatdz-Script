@@ -1,6 +1,6 @@
 -- ══════════════════════════════════════════════════════════════
---  Mnhat Hub v3.8  ·  universal roblox cheat suite
---  author: Mnhatdz_  ·  discord: mnhatdz_
+--  Mnhat Hub v3.9  ·  universal roblox cheat suite
+--  author: Nguyễn Minh Nhật  ·  discord: mnhatdz_
 --  github: github.com/nminhnhat010-glitch
 -- ══════════════════════════════════════════════════════════════
 
@@ -24,13 +24,56 @@ local Cam   = Workspace.CurrentCamera
 local Mouse = LP:GetMouse()
 
 -- ══════════════════════════════════════════════════════════════
+--  SINGLETON CLEANUP — chống chạy trùng + dọn Drawing cũ
+-- ══════════════════════════════════════════════════════════════
+
+local CONNS = {}
+local function bind(c) table.insert(CONNS, c); return c end
+local GEN = {}
+_G.__mnhat_gen = GEN
+
+if _G.__mnhat_cleanup then pcall(_G.__mnhat_cleanup) end
+_G.__mnhat_drawings = {}
+
+_G.__mnhat_cleanup = function()
+    _G.__mnhat_gen = nil
+    for i = #CONNS, 1, -1 do pcall(function() CONNS[i]:Disconnect() end) end
+    CONNS = {}
+    if _G.__mnhat_drawings then
+        for i = #_G.__mnhat_drawings, 1, -1 do
+            pcall(function() _G.__mnhat_drawings[i]:Remove() end)
+        end
+        _G.__mnhat_drawings = {}
+    end
+    local parent = (gethui and gethui()) or CoreGui
+    for _, n in ipairs({"MnhatHubUI", "MnhatNotifs"}) do
+        local o = parent:FindFirstChild(n)
+        if o then pcall(function() o:Destroy() end) end
+    end
+    if _G.__mnhat_light then
+        pcall(function()
+            Lighting.Ambient = _G.__mnhat_light.a or Color3.new(0,0,0)
+            Lighting.Brightness = _G.__mnhat_light.b or 2
+            Lighting.OutdoorAmbient = _G.__mnhat_light.o or Color3.new(0.5,0.5,0.5)
+            Lighting.FogEnd = _G.__mnhat_light.fe or 100000
+            Lighting.FogStart = _G.__mnhat_light.fs or 0
+        end)
+        _G.__mnhat_light = nil
+    end
+    if _G.__mnhat_grav then
+        pcall(function() Workspace.Gravity = _G.__mnhat_grav end)
+        _G.__mnhat_grav = nil
+    end
+end
+
+-- ══════════════════════════════════════════════════════════════
 --  BRAND
 -- ══════════════════════════════════════════════════════════════
 
 local BRAND = {
     name       = "Mnhat Hub",
-    version    = "v3.8",
-    author     = "Mnhatdz_",
+    version    = "v3.9",
+    author     = "Nguyễn Minh Nhật",
     discord    = "mnhatdz_",
     github     = "github.com/nminhnhat010-glitch",
     github_url = "https://github.com/nminhnhat010-glitch",
@@ -118,19 +161,12 @@ local DEFAULT_CFG = deepCopy(CFG)
 local META_PATH  = "mnhat_meta.json"
 local CFG_PREFIX = "mnhat_cfg_"
 
-local Meta = {
-    autoload = false,
-    last = "",
-    names = {},
-}
-
+local Meta = { autoload=false, last="", names={} }
 local __lastTab = "main"
 
 local function saveMeta()
     if not writefile then return end
-    pcall(function()
-        writefile(META_PATH, HttpService:JSONEncode(Meta))
-    end)
+    pcall(function() writefile(META_PATH, HttpService:JSONEncode(Meta)) end)
 end
 
 local function loadMeta()
@@ -266,8 +302,10 @@ local function w2s(pos)
     return Vector2.new(v.X, v.Y), on, v.Z
 end
 
+-- center lấy từ điểm camera đang nhìn -> luôn khớp với w2s/Drawing
 local function center()
-    return Vector2.new(Cam.ViewportSize.X/2, Cam.ViewportSize.Y/2)
+    local v = Cam:WorldToViewportPoint(Cam.CFrame.Position + Cam.CFrame.LookVector * 100)
+    return Vector2.new(v.X, v.Y)
 end
 
 local function los(part, ignore)
@@ -434,20 +472,21 @@ end
 
 local aimHold, aimStart, aimTarget, aimCurve, aimDelay
 
-UIS.InputBegan:Connect(function(i, gp)
+bind(UIS.InputBegan:Connect(function(i, gp)
     if gp then return end
     if i.KeyCode == CFG.aimbot.key then
         aimHold = true; aimStart = nil
         aimDelay = tick() + (CFG.aimbot.humanize and CFG.aimbot.reaction or 0)
     end
-end)
-UIS.InputEnded:Connect(function(i)
+end))
+bind(UIS.InputEnded:Connect(function(i)
     if i.KeyCode == CFG.aimbot.key then
         aimHold = false; aimStart = nil; aimTarget = nil; aimCurve = nil
     end
-end)
+end))
 
-RunService.RenderStepped:Connect(function()
+bind(RunService.RenderStepped:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.aimbot.enabled or not aimHold then return end
     if aimDelay and tick() < aimDelay then return end
     local _, pos = findTarget(CFG.aimbot.fov, CFG.aimbot.team_check,
@@ -474,20 +513,20 @@ RunService.RenderStepped:Connect(function()
     if (spCur - aimTarget).Magnitude < 15 then newSP = aimTarget + jit end
     local ray = Cam:ViewportPointToRay(newSP.X, newSP.Y, 0)
     Cam.CFrame = CFrame.new(cur.Position, cur.Position + ray.Direction * 100)
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════
 --  SILENT AIM
 -- ══════════════════════════════════════════════════════════════
 
 local silentHold = false
-UIS.InputBegan:Connect(function(i, gp)
+bind(UIS.InputBegan:Connect(function(i, gp)
     if gp then return end
     if i.KeyCode == CFG.silent.key then silentHold = true end
-end)
-UIS.InputEnded:Connect(function(i)
+end))
+bind(UIS.InputEnded:Connect(function(i)
     if i.KeyCode == CFG.silent.key then silentHold = false end
-end)
+end))
 
 local function solveProjPos(tp, tv, sp, g, mp)
     local d = (tp - mp).Magnitude
@@ -505,7 +544,7 @@ pcall(function()
     if not mt then return end
     local old = mt.__index
     mt.__index = function(self, key)
-        if self == Mouse and silentHold and CFG.silent.enabled then
+        if _G.__mnhat_gen == GEN and self == Mouse and silentHold and CFG.silent.enabled then
             if key == "Hit" or key == "Target" then
                 local plr, pos = findTarget(CFG.silent.fov, CFG.silent.team_check,
                     CFG.silent.wall_check, CFG.silent.bone, false, 0, "fov")
@@ -530,16 +569,17 @@ end)
 -- ══════════════════════════════════════════════════════════════
 
 local trigOn, lastShot = false, 0
-UIS.InputBegan:Connect(function(i, gp)
+bind(UIS.InputBegan:Connect(function(i, gp)
     if gp then return end
     if i.KeyCode == CFG.trigger.key then
         trigOn = not trigOn
         notif("triggerbot", trigOn and "on" or "off",
             trigOn and Color3.fromRGB(80, 200, 100) or Color3.fromRGB(200, 80, 80))
     end
-end)
+end))
 
-RunService.RenderStepped:Connect(function()
+bind(RunService.RenderStepped:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.trigger.enabled or not trigOn then return end
     if tick() - lastShot < CFG.trigger.delay then return end
     local c = center()
@@ -556,13 +596,14 @@ RunService.RenderStepped:Connect(function()
         end)
         lastShot = tick(); break
     end
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════
 --  ANTI-AIM
 -- ══════════════════════════════════════════════════════════════
 
-RunService.Heartbeat:Connect(function(dt)
+bind(RunService.Heartbeat:Connect(function(dt)
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.antiaim.enabled then return end
     local char = LP.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -581,7 +622,7 @@ RunService.Heartbeat:Connect(function(dt)
     elseif m == "zero" then
         root.CFrame = CFrame.new(root.Position)
     end
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════
 --  DRAWING + ESP
@@ -596,6 +637,8 @@ local function newD(class, props)
     if not ok or not o then return nil end
     for k, v in pairs(props) do pcall(function() o[k] = v end) end
     pcall(function() o.Visible = false end)
+    local arr = _G.__mnhat_drawings
+    if arr then arr[#arr+1] = o end
     return o
 end
 
@@ -753,8 +796,8 @@ local function updateESP()
 end
 
 for _, p in ipairs(Players:GetPlayers()) do espData[p] = createESP(p) end
-Players.PlayerAdded:Connect(function(p) espData[p] = createESP(p) end)
-Players.PlayerRemoving:Connect(function(p)
+bind(Players.PlayerAdded:Connect(function(p) espData[p] = createESP(p) end))
+bind(Players.PlayerRemoving:Connect(function(p)
     local s = espData[p]
     if s then
         for k, o in pairs(s) do
@@ -764,15 +807,19 @@ Players.PlayerRemoving:Connect(function(p)
         end
     end
     espData[p] = nil; resState[p] = nil
-end)
-RunService.RenderStepped:Connect(updateESP)
+end))
+bind(RunService.RenderStepped:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
+    updateESP()
+end))
 
 -- ══════════════════════════════════════════════════════════════
 --  CHAMS
 -- ══════════════════════════════════════════════════════════════
 
 local chams = {}
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.esp.chams then
         for plr, hl in pairs(chams) do pcall(function() hl:Destroy() end); chams[plr] = nil end
         return
@@ -797,37 +844,39 @@ RunService.Heartbeat:Connect(function()
             end)
         end
     end
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════
---  FOV CIRCLE
+--  FOV CIRCLE (đồng bộ center + radius = fov)
 -- ══════════════════════════════════════════════════════════════
 
 local fovC = newD("Circle", {
     Thickness=1, Filled=false, Color=CFG.ui.accent, Transparency=0.7, NumSides=64,
 })
 local fovPhase = 0
-RunService.RenderStepped:Connect(function(dt)
+bind(RunService.RenderStepped:Connect(function(dt)
+    if _G.__mnhat_gen ~= GEN then return end
     if not fovC then return end
     if not CFG.aimbot.enabled or not CFG.aimbot.fov_circle then fovC.Visible = false; return end
     fovPhase = fovPhase + dt * 3
     fovC.Position = center()
-    fovC.Radius = CFG.aimbot.fov + math.sin(fovPhase) * 2
+    fovC.Radius = CFG.aimbot.fov
     fovC.Color = CFG.ui.accent
-    fovC.Transparency = 0.6 + math.sin(fovPhase * 1.5) * 0.2
+    fovC.Transparency = 0.65 + math.sin(fovPhase * 1.5) * 0.15
     fovC.Visible = true
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════
 --  MOVEMENT
 -- ══════════════════════════════════════════════════════════════
 
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     local ch = LP.Character; if not ch then return end
     local hum = ch:FindFirstChildOfClass("Humanoid"); if not hum then return end
     if CFG.movement.speed.enabled then hum.WalkSpeed = CFG.movement.speed.value end
     if CFG.movement.jumppow.enabled then hum.JumpPower = CFG.movement.jumppow.value end
-end)
+end))
 
 local flyV, flyG, flying
 local function startFly()
@@ -845,16 +894,17 @@ local function stopFly()
     if flyG then flyG:Destroy() end
 end
 
-UIS.InputBegan:Connect(function(i, gp)
+bind(UIS.InputBegan:Connect(function(i, gp)
     if gp then return end
     if i.KeyCode == CFG.movement.fly.key and CFG.movement.fly.enabled then
         if flying then stopFly() else startFly() end
         notif("fly", flying and "on" or "off",
             flying and Color3.fromRGB(80,200,100) or Color3.fromRGB(200,80,80))
     end
-end)
+end))
 
-RunService.RenderStepped:Connect(function()
+bind(RunService.RenderStepped:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not flying or not flyV then return end
     local cam = Cam.CFrame
     local m = Vector3.zero
@@ -866,31 +916,33 @@ RunService.RenderStepped:Connect(function()
     if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then m = m - Vector3.new(0,1,0) end
     flyV.Velocity = m * CFG.movement.fly.speed
     flyG.CFrame = cam
-end)
+end))
 
 local noclipOn = false
-UIS.InputBegan:Connect(function(i, gp)
+bind(UIS.InputBegan:Connect(function(i, gp)
     if gp then return end
     if i.KeyCode == CFG.movement.noclip.key and CFG.movement.noclip.enabled then
         noclipOn = not noclipOn
         notif("noclip", noclipOn and "on" or "off",
             noclipOn and Color3.fromRGB(80,200,100) or Color3.fromRGB(200,80,80))
     end
-end)
-RunService.Stepped:Connect(function()
+end))
+bind(RunService.Stepped:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not noclipOn then return end
     local ch = LP.Character; if not ch then return end
     for _, p in ipairs(ch:GetDescendants()) do
         if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
     end
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════
 --  COMBAT EXTRAS
 -- ══════════════════════════════════════════════════════════════
 
 local lastKillAura = 0
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.combat.kill_aura then return end
     if tick() - lastKillAura < CFG.combat.kill_aura_delay then return end
     local myChar = LP.Character
@@ -920,10 +972,11 @@ RunService.Heartbeat:Connect(function()
         end
         lastKillAura = tick()
     end
-end)
+end))
 
 local origHeadSize = {}
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     for _, plr in ipairs(Players:GetPlayers()) do
         if plr == LP or not alive(plr) then continue end
         local char = plr.Character
@@ -946,47 +999,56 @@ RunService.Heartbeat:Connect(function()
             origHeadSize[plr] = nil
         end
     end
-end)
+end))
 
-RunService.Heartbeat:Connect(function(dt)
+bind(RunService.Heartbeat:Connect(function(dt)
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.combat.spinbot then return end
     local char = LP.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     if not root then return end
     root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(CFG.combat.spinbot_speed * 60 * dt), 0)
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════
 --  MOVEMENT EXTRAS
 -- ══════════════════════════════════════════════════════════════
 
-UIS.JumpRequest:Connect(function()
+bind(UIS.JumpRequest:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.move_extra.infinite_jump then return end
     local char = LP.Character
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-end)
+end))
 
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.move_extra.bhop then return end
     local char = LP.Character
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if hum and hum.FloorMaterial ~= Enum.Material.Air then
         hum:ChangeState(Enum.HumanoidStateType.Jumping)
     end
-end)
+end))
 
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.move_extra.low_gravity then
-        if Workspace.Gravity ~= 196.2 then Workspace.Gravity = 196.2 end
+        if _G.__mnhat_grav and Workspace.Gravity ~= 196.2 then
+            Workspace.Gravity = _G.__mnhat_grav
+            _G.__mnhat_grav = nil
+        end
         return
     end
+    if not _G.__mnhat_grav then _G.__mnhat_grav = Workspace.Gravity end
     if Workspace.Gravity ~= CFG.move_extra.gravity_value then
         Workspace.Gravity = CFG.move_extra.gravity_value
     end
-end)
+end))
 
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.move_extra.wall_climb then return end
     local char = LP.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -1009,9 +1071,10 @@ RunService.Heartbeat:Connect(function()
         local bv = root:FindFirstChild("mnhatWallVel")
         if bv then bv:Destroy() end
     end
-end)
+end))
 
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.move_extra.walk_on_water then return end
     local char = LP.Character
     local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -1030,18 +1093,20 @@ RunService.Heartbeat:Connect(function()
             setVel(root, Vector3.new(v.X, 0, v.Z))
         end
     end
-end)
+end))
 
-RunService.Stepped:Connect(function()
+bind(RunService.Stepped:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.move_extra.ghostphase then return end
     local char = LP.Character
     if not char then return end
     for _, p in ipairs(char:GetDescendants()) do
         if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
     end
-end)
+end))
 
-RunService.RenderStepped:Connect(function()
+bind(RunService.RenderStepped:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.move_extra.vehicle_fly then return end
     local char = LP.Character
     local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -1053,19 +1118,22 @@ RunService.RenderStepped:Connect(function()
     if UIS:IsKeyDown(Enum.KeyCode.S) then m = m - cam.LookVector end
     if UIS:IsKeyDown(Enum.KeyCode.Space) then m = m + Vector3.new(0,1,0) end
     pcall(function() seat.AssemblyLinearVelocity = m * CFG.movement.fly.speed end)
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════
 --  VISUALS EXTRAS
 -- ══════════════════════════════════════════════════════════════
 
 local origAmbient, origBright, origOutdoor
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if CFG.vis_extra.fullbright then
         if not origAmbient then
             origAmbient = Lighting.Ambient
             origBright = Lighting.Brightness
             origOutdoor = Lighting.OutdoorAmbient
+            _G.__mnhat_light = { a = origAmbient, b = origBright, o = origOutdoor,
+                fe = Lighting.FogEnd, fs = Lighting.FogStart }
         end
         pcall(function()
             Lighting.Ambient = Color3.new(1,1,1)
@@ -1079,26 +1147,30 @@ RunService.Heartbeat:Connect(function()
             Lighting.OutdoorAmbient = origOutdoor
         end)
         origAmbient = nil
+        _G.__mnhat_light = nil
     end
-end)
+end))
 
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.vis_extra.no_fog then return end
     pcall(function()
         Lighting.FogEnd = 1e6
         Lighting.FogStart = 1e6
     end)
-end)
+end))
 
-RunService.RenderStepped:Connect(function()
+bind(RunService.RenderStepped:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.vis_extra.fov_changer then return end
     if Cam.FieldOfView ~= CFG.vis_extra.fov_value then
         Cam.FieldOfView = CFG.vis_extra.fov_value
     end
-end)
+end))
 
 local freecamCF, freecamActive
-RunService.RenderStepped:Connect(function(dt)
+bind(RunService.RenderStepped:Connect(function(dt)
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.vis_extra.freecam then
         freecamActive = false
         freecamCF = nil
@@ -1120,9 +1192,10 @@ RunService.RenderStepped:Connect(function(dt)
         freecamCF = freecamCF + m * CFG.vis_extra.freecam_speed * dt
         Cam.CFrame = freecamCF
     end
-end)
+end))
 
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     for _, plr in ipairs(Players:GetPlayers()) do
         if plr == LP then continue end
         local char = plr.Character
@@ -1135,10 +1208,11 @@ RunService.Heartbeat:Connect(function()
             end
         end
     end
-end)
+end))
 
 local crosshairD
-RunService.RenderStepped:Connect(function()
+bind(RunService.RenderStepped:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not Draw then return end
     if CFG.vis_extra.custom_crosshair then
         if not crosshairD then
@@ -1163,21 +1237,23 @@ RunService.RenderStepped:Connect(function()
         if crosshairD.h then crosshairD.h.Visible = false end
         if crosshairD.v then crosshairD.v.Visible = false end
     end
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════
 --  UTILITY
 -- ══════════════════════════════════════════════════════════════
 
-LP.Idled:Connect(function()
+bind(LP.Idled:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.utility.anti_afk then return end
     pcall(function()
         VirtualUser:CaptureController()
         VirtualUser:ClickButton2(Vector2.new())
     end)
-end)
+end))
 
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.utility.anti_fling then return end
     local char = LP.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -1192,13 +1268,14 @@ RunService.Heartbeat:Connect(function()
         pcall(function() root.AssemblyAngularVelocity = Vector3.zero end)
         pcall(function() root.RotVelocity = Vector3.zero end)
     end
-end)
+end))
 
 pcall(function()
     if hookmetamethod and getnamecallmethod then
         local old
         old = hookmetamethod(game, "__namecall", function(self, ...)
-            if self == LP and getnamecallmethod() == "Kick" and CFG.utility.anti_kick then
+            if _G.__mnhat_gen == GEN and self == LP and getnamecallmethod() == "Kick"
+            and CFG.utility.anti_kick then
                 return
             end
             return old(self, ...)
@@ -1208,7 +1285,8 @@ pcall(function()
         if mt then
             local idx = mt.__index
             mt.__index = function(self, key)
-                if self == LP and key == "Kick" and CFG.utility.anti_kick then
+                if _G.__mnhat_gen == GEN and self == LP and key == "Kick"
+                and CFG.utility.anti_kick then
                     return function() end
                 end
                 if type(idx) == "function" then return idx(self, key)
@@ -1220,7 +1298,8 @@ pcall(function()
     end
 end)
 
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.utility.killbrick_remover then return end
     for _, d in ipairs(Workspace:GetDescendants()) do
         if d:IsA("BasePart") then
@@ -1230,9 +1309,10 @@ RunService.Heartbeat:Connect(function()
             end
         end
     end
-end)
+end))
 
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.utility.no_fall_damage then return end
     local char = LP.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -1241,18 +1321,19 @@ RunService.Heartbeat:Connect(function()
     if v.Y < -50 then
         setVel(root, Vector3.new(v.X, 0, v.Z))
     end
-end)
+end))
 
-RunService.Heartbeat:Connect(function()
+bind(RunService.Heartbeat:Connect(function()
+    if _G.__mnhat_gen ~= GEN then return end
     if not CFG.utility.god_mode then return end
     local char = LP.Character
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if hum and hum.Health < hum.MaxHealth then
         hum.Health = hum.MaxHealth
     end
-end)
+end))
 
-UIS.InputBegan:Connect(function(i, gp)
+bind(UIS.InputBegan:Connect(function(i, gp)
     if gp then return end
     if not CFG.utility.click_tp then return end
     if i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
@@ -1266,9 +1347,9 @@ UIS.InputBegan:Connect(function(i, gp)
     if hit then
         pcall(function() root.CFrame = CFrame.new(hit.Position + Vector3.new(0, 3, 0)) end)
     end
-end)
+end))
 
-UIS.InputBegan:Connect(function(i, gp)
+bind(UIS.InputBegan:Connect(function(i, gp)
     if gp then return end
     if i.KeyCode == CFG.utility.tp_player_key then
         local target, best = nil, 100
@@ -1293,7 +1374,7 @@ UIS.InputBegan:Connect(function(i, gp)
             end
         end
     end
-end)
+end))
 
 local savedPos
 local function savePos()
@@ -1332,34 +1413,35 @@ local function resetChar()
     if hum then pcall(function() hum.Health = 0 end) end
 end
 
-UIS.InputBegan:Connect(function(i, gp)
+bind(UIS.InputBegan:Connect(function(i, gp)
     if gp then return end
     if i.KeyCode == Enum.KeyCode.F5 then savePos() end
     if i.KeyCode == Enum.KeyCode.F6 then loadPos() end
     if i.KeyCode == Enum.KeyCode.F7 then serverHop() end
     if i.KeyCode == Enum.KeyCode.F8 then rejoin() end
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════
 --  KEYBIND STATE
 -- ══════════════════════════════════════════════════════════════
 
 local kp = { active=false, btn=nil, tbl=nil, key=nil, close=nil }
-
-UIS.InputBegan:Connect(function(i, gp)
+bind(UIS.InputBegan:Connect(function(i, gp)
     if not kp.active then return end
     if i.UserInputType ~= Enum.UserInputType.Keyboard then return end
     if i.KeyCode == Enum.KeyCode.Escape then if kp.close then kp.close() end; return end
     kp.tbl[kp.key] = i.KeyCode
     if kp.close then kp.close() end
     if kp.btn then kp.btn.Text = i.KeyCode.Name end
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════
 --  PANIC KEY F9
 -- ══════════════════════════════════════════════════════════════
 
-UIS.InputBegan:Connect(function(i, gp)
+local rebuildUI  -- forward declare
+
+bind(UIS.InputBegan:Connect(function(i, gp)
     if gp then return end
     if i.KeyCode == Enum.KeyCode.F9 then
         local function killAll(t)
@@ -1382,8 +1464,9 @@ UIS.InputBegan:Connect(function(i, gp)
             Lighting.FogStart = 0
         end)
         notif("panic", "all cheats disabled", Color3.fromRGB(255, 180, 80))
+        if rebuildUI then pcall(rebuildUI) end
     end
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════
 --  CLEANUP STALE STATE
@@ -1405,8 +1488,10 @@ pcall(function()
 end)
 
 -- ══════════════════════════════════════════════════════════════
---  UI  v3.8
+--  UI  v3.9
 -- ══════════════════════════════════════════════════════════════
+
+local UICONNS = {}
 
 local function buildUI()
     local parent = (gethui and gethui()) or CoreGui
@@ -1414,6 +1499,8 @@ local function buildUI()
         local old = parent:FindFirstChild(n)
         if old then old:Destroy() end
     end
+
+    local function uibind(c) table.insert(UICONNS, c); return c end
 
     local gui = Instance.new("ScreenGui")
     gui.Name = "MnhatHubUI"
@@ -1484,7 +1571,7 @@ local function buildUI()
         g.Rotation = 45; g.Parent = stroke
         task.spawn(function()
             local r = 45
-            while gui.Parent do
+            while _G.__mnhat_gen == GEN and gui.Parent do
                 r = (r + 1) % 360
                 g.Rotation = r
                 task.wait(0.04)
@@ -1507,7 +1594,7 @@ local function buildUI()
             end
         end)
     end
-    UIS.InputChanged:Connect(function(input)
+    uibind(UIS.InputChanged:Connect(function(input)
         if dragging then
             if input.UserInputType == Enum.UserInputType.MouseMovement
             or input.UserInputType == Enum.UserInputType.Touch then
@@ -1518,7 +1605,7 @@ local function buildUI()
                 )
             end
         end
-    end)
+    end))
 
     -- animated bg
     pcall(function()
@@ -1536,7 +1623,7 @@ local function buildUI()
         g.Rotation = 45; g.Parent = bgLayer
         task.spawn(function()
             local t = 0
-            while gui.Parent do
+            while _G.__mnhat_gen == GEN and gui.Parent do
                 t = t + 0.008; g.Rotation = 45 + math.sin(t) * 90; task.wait(0.03)
             end
         end)
@@ -1564,7 +1651,7 @@ local function buildUI()
                 vx=(math.random()-0.5)*0.0014, vy=(math.random()-0.5)*0.0014,
                 ph=math.random()*math.pi*2 }
         end
-        RunService.Heartbeat:Connect(function(dt)
+        uibind(RunService.Heartbeat:Connect(function(dt)
             if not gui.Parent then return end
             for _, o in ipairs(orbs) do
                 o.x = o.x + o.vx*(dt*60); o.y = o.y + o.vy*(dt*60)
@@ -1575,7 +1662,7 @@ local function buildUI()
                 o.obj.Position = UDim2.new(o.x-0.08,0,o.y-0.08,0)
                 o.obj.BackgroundTransparency = 0.84 + pulse*0.08
             end
-        end)
+        end))
     end)
 
     -- HEADER
@@ -1597,10 +1684,11 @@ local function buildUI()
         hg.Rotation = 90; hg.Parent = header
     end)
 
+    -- animated accent line sweep
     pcall(function()
         local line = Instance.new("Frame")
-        line.Size = UDim2.new(1,-20,0,1); line.Position = UDim2.new(0,10,1,-1)
-        line.BackgroundColor3 = ACC; line.BackgroundTransparency = 0.5
+        line.Size = UDim2.new(1,-20,0,2); line.Position = UDim2.new(0,10,1,-2)
+        line.BackgroundColor3 = ACC; line.BackgroundTransparency = 0.35
         line.BorderSizePixel = 0; line.ZIndex = 11; line.Parent = header
         local lg = Instance.new("UIGradient")
         lg.Transparency = NumberSequence.new{
@@ -1609,6 +1697,14 @@ local function buildUI()
             NumberSequenceKeypoint.new(1, 1),
         }
         lg.Parent = line
+        task.spawn(function()
+            local t = 0
+            while _G.__mnhat_gen == GEN and gui.Parent do
+                t = t + 0.015
+                lg.Offset = Vector2.new((t % 1), 0)
+                task.wait(0.03)
+            end
+        end)
     end)
 
     pcall(function()
@@ -1626,7 +1722,7 @@ local function buildUI()
             rs.Color = ACC; rs.Thickness = 2; rs.Transparency = 0.4; rs.Parent = ring
             task.spawn(function()
                 local t = 0
-                while gui.Parent do
+                while _G.__mnhat_gen == GEN and gui.Parent do
                     t = t + 0.08
                     rs.Transparency = 0.4 + 0.35 * math.sin(t)
                     task.wait(0.05)
@@ -1645,32 +1741,25 @@ local function buildUI()
         end)
     end)
 
+    -- brand big + pill (bỏ dòng by/dc)
     pcall(function()
         local n = Instance.new("TextLabel")
-        n.Size = UDim2.new(0,140,0,18); n.Position = UDim2.new(0,62,0,10)
+        n.Size = UDim2.new(0,170,0,30); n.Position = UDim2.new(0,62,0,16)
         n.BackgroundTransparency = 1; n.Text = BRAND.name
-        n.TextColor3 = TXT; n.Font = FONTB; n.TextSize = 15
+        n.TextColor3 = TXT; n.Font = FONTB; n.TextSize = 22
         n.TextXAlignment = Enum.TextXAlignment.Left
         n.ZIndex = 12; n.Parent = header
 
         local pill = Instance.new("Frame")
-        pill.Size = UDim2.new(0, 46, 0, 16); pill.Position = UDim2.new(0, 62 + 110, 0, 12)
+        pill.Size = UDim2.new(0, 50, 0, 18); pill.Position = UDim2.new(0, 62 + 155, 0, 22)
         pill.BackgroundColor3 = ACC; pill.BackgroundTransparency = 0.15
         pill.BorderSizePixel = 0; pill.ZIndex = 12; pill.Parent = header
         local pc = Instance.new("UICorner"); pc.CornerRadius = UDim.new(1,0); pc.Parent = pill
         local pillT = Instance.new("TextLabel")
         pillT.Size = UDim2.new(1,0,1,0); pillT.BackgroundTransparency = 1
         pillT.Text = BRAND.version; pillT.TextColor3 = TXT
-        pillT.Font = FONT; pillT.TextSize = 10
+        pillT.Font = FONT; pillT.TextSize = 11
         pillT.ZIndex = 13; pillT.Parent = pill
-
-        local v = Instance.new("TextLabel")
-        v.Size = UDim2.new(0,240,0,14); v.Position = UDim2.new(0,62,0,30)
-        v.BackgroundTransparency = 1
-        v.Text = "by "..BRAND.author.."  ·  dc: "..BRAND.discord
-        v.TextColor3 = MUT; v.Font = FONT; v.TextSize = 10
-        v.TextXAlignment = Enum.TextXAlignment.Left
-        v.ZIndex = 12; v.Parent = header
     end)
 
     -- stats
@@ -1694,7 +1783,8 @@ local function buildUI()
         local plrsL = lbl("0 plrs", MUT, 124)
 
         local frames, t0 = 0, tick()
-        RunService.RenderStepped:Connect(function()
+        uibind(RunService.RenderStepped:Connect(function()
+            if not gui.Parent then return end
             frames = frames + 1
             if tick() - t0 >= 0.5 then
                 local fps = math.floor(frames / (tick() - t0))
@@ -1711,7 +1801,7 @@ local function buildUI()
                 end)
                 pcall(function() plrsL.Text = #Players:GetPlayers() .. " plrs" end)
             end
-        end)
+        end))
     end)
 
     local function makeWinBtn(txt, col, x, hoverCol)
@@ -1763,7 +1853,7 @@ local function buildUI()
             twE(main, 0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {
                 Size = MIN_SIZE, Position = UDim2.new(0.5,-300,0.5,-31),
             })
-            minBtn.Text = "+"   -- FIX
+            minBtn.Text = "+"
         else
             twE(main, 0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {
                 Size = FULL_SIZE, Position = FULL_POS,
@@ -1794,9 +1884,9 @@ local function buildUI()
         fline.BorderSizePixel = 0; fline.ZIndex = 11; fline.Parent = footer
 
         local authorL = Instance.new("TextLabel")
-        authorL.Size = UDim2.new(0, 200, 1, 0); authorL.Position = UDim2.new(0, 14, 0, 0)
+        authorL.Size = UDim2.new(0, 220, 1, 0); authorL.Position = UDim2.new(0, 14, 0, 0)
         authorL.BackgroundTransparency = 1
-        authorL.Text = "made by "..BRAND.author.."  ·  dc: "..BRAND.discord
+        authorL.Text = "made by "..BRAND.author
         authorL.TextColor3 = MUT; authorL.Font = FONT; authorL.TextSize = 11
         authorL.TextXAlignment = Enum.TextXAlignment.Left
         authorL.ZIndex = 11; authorL.Parent = footer
@@ -1886,18 +1976,14 @@ local function buildUI()
         local pg = pages[name]
         if not pg then return end
         if currentPage and currentPage ~= pg then
-            local oldP = currentPage
-            tw(oldP, 0.15, {Position = UDim2.new(0,30,0,0)})
-            task.delay(0.16 / ANIM, function()
-                if currentPage ~= oldP then oldP.Visible = false end
-                oldP.Position = UDim2.new(0,0,0,0)
-            end)
+            currentPage.Visible = false
+            currentPage.Position = UDim2.new(0,0,0,0)
         end
         currentPage = pg
         pg.Visible = true
-        pg.Position = UDim2.new(0,-30,0,0)
+        pg.Position = UDim2.new(0, 10, 0, 0)
         pcall(function() pg.CanvasPosition = Vector2.new(0, 0) end)
-        twE(pg, 0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out,
+        twE(pg, 0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out,
             {Position = UDim2.new(0,0,0,0)})
     end
 
@@ -2128,7 +2214,7 @@ local function buildUI()
                 })
             end
         end)
-        UIS.InputEnded:Connect(function(i)
+        uibind(UIS.InputEnded:Connect(function(i)
             if dragging then
                 if i.UserInputType == Enum.UserInputType.MouseButton1
                 or i.UserInputType == Enum.UserInputType.Touch then
@@ -2139,8 +2225,8 @@ local function buildUI()
                     })
                 end
             end
-        end)
-        UIS.InputChanged:Connect(function(i)
+        end))
+        uibind(UIS.InputChanged:Connect(function(i)
             if not dragging then return end
             if i.UserInputType == Enum.UserInputType.MouseMovement
             or i.UserInputType == Enum.UserInputType.Touch then
@@ -2155,7 +2241,7 @@ local function buildUI()
                 fill.Size = UDim2.new(pct,0,1,0)
                 knob.Position = UDim2.new(pct,-9,0.5,-9)
             end
-        end)
+        end))
         f.MouseEnter:Connect(function() tw(f, 0.14, {BackgroundTransparency=0, BackgroundColor3=BG4}) end)
         f.MouseLeave:Connect(function() tw(f, 0.14, {BackgroundTransparency=0.15, BackgroundColor3=BG3}) end)
         register(f, text, page)
@@ -2246,7 +2332,7 @@ local function buildUI()
 
             task.spawn(function()
                 local t0 = 0
-                while modalGui and modalGui.Parent do
+                while _G.__mnhat_gen == GEN and modalGui and modalGui.Parent do
                     t0 = t0 + 0.08
                     pcall(function()
                         bigTxt.TextColor3 = ACC:Lerp(Color3.new(1,1,1), 0.5 + 0.5 * math.sin(t0))
@@ -2539,12 +2625,12 @@ local function buildUI()
         end)
     end
 
-    -- ═══ TAB 5: INFO ═══
+    -- ═══ TAB 5: INFO (đã tinh gọn, đổi tác giả) ═══
     if pages.info then
         pcall(function()
             local p = pages.info
             local hero = Instance.new("Frame")
-            hero.Size = UDim2.new(1, 0, 0, 110)
+            hero.Size = UDim2.new(1, 0, 0, 96)
             hero.BackgroundColor3 = BG3
             hero.BackgroundTransparency = 0.05
             hero.BorderSizePixel = 0
@@ -2571,7 +2657,7 @@ local function buildUI()
 
             task.spawn(function()
                 local t = 0
-                while gui.Parent and hero.Parent do
+                while _G.__mnhat_gen == GEN and gui.Parent and hero.Parent do
                     t = t + 0.05
                     pcall(function()
                         orb.Position = UDim2.new(1, -80 + math.sin(t) * 10, 0, -20 + math.cos(t) * 8)
@@ -2581,40 +2667,22 @@ local function buildUI()
             end)
 
             local brandName = Instance.new("TextLabel")
-            brandName.Size = UDim2.new(1, -20, 0, 30)
-            brandName.Position = UDim2.new(0, 16, 0, 12)
+            brandName.Size = UDim2.new(1, -20, 0, 38)
+            brandName.Position = UDim2.new(0, 16, 0, 16)
             brandName.BackgroundTransparency = 1
             brandName.Text = BRAND.name
-            brandName.TextColor3 = TXT; brandName.Font = FONTB; brandName.TextSize = 24
+            brandName.TextColor3 = TXT; brandName.Font = FONTB; brandName.TextSize = 32
             brandName.TextXAlignment = Enum.TextXAlignment.Left
             brandName.Parent = hero
 
-            local verLbl = Instance.new("TextLabel")
-            verLbl.Size = UDim2.new(1, -20, 0, 18)
-            verLbl.Position = UDim2.new(0, 16, 0, 44)
-            verLbl.BackgroundTransparency = 1
-            verLbl.Text = BRAND.version.."  ·  universal roblox cheat suite"
-            verLbl.TextColor3 = ACC; verLbl.Font = FONT; verLbl.TextSize = 12
-            verLbl.TextXAlignment = Enum.TextXAlignment.Left
-            verLbl.Parent = hero
-
-            local tagline = Instance.new("TextLabel")
-            tagline.Size = UDim2.new(1, -20, 0, 16)
-            tagline.Position = UDim2.new(0, 16, 0, 66)
-            tagline.BackgroundTransparency = 1
-            tagline.Text = "aimbot · esp · silent · resolver · projectile · humanized · utility"
-            tagline.TextColor3 = MUT; tagline.Font = FONT; tagline.TextSize = 10
-            tagline.TextXAlignment = Enum.TextXAlignment.Left
-            tagline.Parent = hero
-
-            local madeLbl = Instance.new("TextLabel")
-            madeLbl.Size = UDim2.new(1, -20, 0, 16)
-            madeLbl.Position = UDim2.new(0, 16, 0, 86)
-            madeLbl.BackgroundTransparency = 1
-            madeLbl.Text = "developed by "..BRAND.author
-            madeLbl.TextColor3 = TXT; madeLbl.Font = FONT; madeLbl.TextSize = 11
-            madeLbl.TextXAlignment = Enum.TextXAlignment.Left
-            madeLbl.Parent = hero
+            local authorL = Instance.new("TextLabel")
+            authorL.Size = UDim2.new(1, -20, 0, 18)
+            authorL.Position = UDim2.new(0, 16, 0, 58)
+            authorL.BackgroundTransparency = 1
+            authorL.Text = BRAND.author
+            authorL.TextColor3 = ACC; authorL.Font = FONTB; authorL.TextSize = 14
+            authorL.TextXAlignment = Enum.TextXAlignment.Left
+            authorL.Parent = hero
 
             section(p, "author")
             local ac = Instance.new("Frame")
@@ -2651,7 +2719,7 @@ local function buildUI()
             aRole.Size = UDim2.new(1, -70, 0, 16)
             aRole.Position = UDim2.new(0, 66, 0, 34)
             aRole.BackgroundTransparency = 1
-            aRole.Text = "developer · maintainer · owner"
+            aRole.Text = "developer · owner"
             aRole.TextColor3 = MUT; aRole.Font = FONT; aRole.TextSize = 10
             aRole.TextXAlignment = Enum.TextXAlignment.Left
             aRole.Parent = ac
@@ -2724,53 +2792,20 @@ local function buildUI()
                 Color3.fromRGB(180, 180, 200))
             contactRow("V", "version",  BRAND.version,  BRAND.version, ACC)
 
-            section(p, "features")
-            local features = {
-                {"combat",   "aimbot, silent aim, trigger, kill aura, hitbox, spinbot"},
-                {"visuals",  "esp, chams, fov circle, crosshair, freecam, fullbright"},
-                {"misc",     "fly, noclip, bhop, wall climb, god mode, anti-fling"},
-                {"utility",  "server hop, teleport, save/load pos, anti-afk"},
-            }
-            for _, cr in ipairs(features) do
-                local f = Instance.new("Frame")
-                f.Size = UDim2.new(1, 0, 0, 32)
-                f.BackgroundColor3 = BG3; f.BackgroundTransparency = 0.25
-                f.BorderSizePixel = 0; f.LayoutOrder = ord(); f.Parent = p
-                local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 6); c.Parent = f
-                local k = Instance.new("TextLabel")
-                k.Size = UDim2.new(0, 80, 1, 0); k.Position = UDim2.new(0, 10, 0, 0)
-                k.BackgroundTransparency = 1; k.Text = cr[1]
-                k.TextColor3 = ACC; k.Font = FONTB; k.TextSize = 11
-                k.TextXAlignment = Enum.TextXAlignment.Left; k.Parent = f
-                local v = Instance.new("TextLabel")
-                v.Size = UDim2.new(1, -100, 1, 0); v.Position = UDim2.new(0, 90, 0, 0)
-                v.BackgroundTransparency = 1; v.Text = cr[2]
-                v.TextColor3 = MUT; v.Font = FONT; v.TextSize = 10
-                v.TextXAlignment = Enum.TextXAlignment.Left; v.Parent = f
-            end
-
             section(p, "credits")
             local credCard = Instance.new("Frame")
-            credCard.Size = UDim2.new(1, 0, 0, 54)
+            credCard.Size = UDim2.new(1, 0, 0, 36)
             credCard.BackgroundColor3 = BG3; credCard.BackgroundTransparency = 0.2
             credCard.BorderSizePixel = 0; credCard.LayoutOrder = ord(); credCard.Parent = p
             local ccc = Instance.new("UICorner"); ccc.CornerRadius = UDim.new(0, 7); ccc.Parent = credCard
 
             local cName = Instance.new("TextLabel")
-            cName.Size = UDim2.new(1, -20, 0, 18)
-            cName.Position = UDim2.new(0, 14, 0, 8)
+            cName.Size = UDim2.new(1, -20, 1, 0)
+            cName.Position = UDim2.new(0, 14, 0, 0)
             cName.BackgroundTransparency = 1
             cName.Text = "created & maintained by "..BRAND.author
             cName.TextColor3 = TXT; cName.Font = FONT; cName.TextSize = 11
             cName.TextXAlignment = Enum.TextXAlignment.Left; cName.Parent = credCard
-
-            local cInfo = Instance.new("TextLabel")
-            cInfo.Size = UDim2.new(1, -20, 0, 18)
-            cInfo.Position = UDim2.new(0, 14, 0, 28)
-            cInfo.BackgroundTransparency = 1
-            cInfo.Text = "all features self-implemented · no external libs"
-            cInfo.TextColor3 = MUT; cInfo.Font = FONT; cInfo.TextSize = 10
-            cInfo.TextXAlignment = Enum.TextXAlignment.Left; cInfo.Parent = credCard
         end)
     end
 
@@ -2863,10 +2898,7 @@ local function buildUI()
             if saveConfigNamed(nm) then
                 notif("config", "saved: "..nm, GRN)
                 if saveModal then saveModal:Destroy(); saveModal = nil end
-                local parent2 = (gethui and gethui()) or CoreGui
-                local old2 = parent2:FindFirstChild("MnhatHubUI")
-                if old2 then old2:Destroy() end
-                buildUI()
+                if rebuildUI then pcall(rebuildUI) end
             else
                 notif("config", "invalid name", RED)
             end
@@ -2976,10 +3008,7 @@ local function buildUI()
                     useBtn.MouseButton1Click:Connect(function()
                         if loadConfigNamed(nm) then
                             notif("config", "loaded: "..nm, GRN)
-                            local parent2 = (gethui and gethui()) or CoreGui
-                            local old2 = parent2:FindFirstChild("MnhatHubUI")
-                            if old2 then old2:Destroy() end
-                            buildUI()
+                            if rebuildUI then pcall(rebuildUI) end
                         else
                             notif("config", "load failed", RED)
                         end
@@ -3001,10 +3030,7 @@ local function buildUI()
                     delBtn.MouseButton1Click:Connect(function()
                         deleteConfigNamed(nm)
                         notif("config", "deleted: "..nm, Color3.fromRGB(255,180,80))
-                        local parent2 = (gethui and gethui()) or CoreGui
-                        local old2 = parent2:FindFirstChild("MnhatHubUI")
-                        if old2 then old2:Destroy() end
-                        buildUI()
+                        if rebuildUI then pcall(rebuildUI) end
                     end)
                 end
             end
@@ -3018,6 +3044,7 @@ local function buildUI()
                 end
                 apply(CFG, DEFAULT_CFG)
                 notif("config", "reset to default (not saved)", Color3.fromRGB(255, 180, 80))
+                if rebuildUI then pcall(rebuildUI) end
             end)
 
             section(p, "shortcuts")
@@ -3070,13 +3097,14 @@ local function buildUI()
         wm.Name = "watermark"
         wm.Size = UDim2.new(0,380,0,22); wm.Position = UDim2.new(0,16,0,66)
         wm.BackgroundTransparency = 1
-        wm.Text = BRAND.name.." "..BRAND.version.."  ·  "..tostring(LP.DisplayName).."  ·  dc: "..BRAND.discord
+        wm.Text = BRAND.name.." "..BRAND.version.."  ·  "..tostring(LP.DisplayName)
         wm.TextColor3 = ACC; wm.Font = FONT; wm.TextSize = 12
         wm.TextXAlignment = Enum.TextXAlignment.Left
         wm.ZIndex = 500; wm.Parent = gui
-        RunService.RenderStepped:Connect(function()
+        uibind(RunService.RenderStepped:Connect(function()
+            if not gui.Parent then return end
             wm.Visible = CFG.ui.watermark
-        end)
+        end))
     end)
 
     local function openMenu()
@@ -3089,7 +3117,7 @@ local function buildUI()
         })
     end
 
-    UIS.InputBegan:Connect(function(i, gp)
+    uibind(UIS.InputBegan:Connect(function(i, gp)
         if gp then return end
         if i.KeyCode == CFG.ui.toggle_key then
             if menuOpen then
@@ -3102,9 +3130,9 @@ local function buildUI()
                 end)
             else openMenu() end
         end
-    end)
+    end))
 
-    -- preserve tab across rebuild
+    -- preserve tab
     local targetTab = __lastTab or "main"
     local tb = tabBtns[targetTab] or tabBtns.main
     if tb then
@@ -3127,6 +3155,17 @@ local function buildUI()
 end
 
 buildUI()
+
+rebuildUI = function()
+    for i = #UICONNS, 1, -1 do
+        pcall(function() UICONNS[i]:Disconnect() end)
+    end
+    for i = #UICONNS, 1, -1 do UICONNS[i] = nil end
+    local parent = (gethui and gethui()) or CoreGui
+    local old = parent:FindFirstChild("MnhatHubUI")
+    if old then old:Destroy() end
+    buildUI()
+end
 
 local startupMsg = "loaded - toggle: "..CFG.ui.toggle_key.Name
 if configLoaded then startupMsg = startupMsg.." · config: "..Meta.last end
